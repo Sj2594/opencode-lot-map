@@ -427,6 +427,8 @@ export function paintBraille(board: Board, now: number, setup: Setup, columns: n
   // figures do: without it a count and a sum under a thousand read as one number, `3 690`.
   const spent = setup.contextCost && sumsFit(setup, columns, rows, board.counts) ? board.spent : undefined
 
+  type Label = { p: (typeof places)[number]; st: (typeof states)[number]; name: string; many: string; wrong: string; tint: number | undefined; row: number; column: number; base: number }
+  const labels: Label[] = []
   places.forEach((p, i) => {
     const st = states[i]
     if (st === undefined) return
@@ -438,18 +440,38 @@ export function paintBraille(board: Board, now: number, setup: Setup, columns: n
     // Beside the name: how many run at once, and what went wrong since the last message.
     const many = st.running > 1 ? ` x${st.running}` : ''
     const wrong = faults > 0 ? ` !${faults > 99 ? '99+' : faults}` : ''
-    // The note (which MCP server, or the name of the call) goes after them, as far as the line has room for it.
-    const note = notes.find(n => n.station === p.id)
-    const room = columns - name.length - many.length - wrong.length - 2
-    const detail = note !== undefined && room >= 5 ? ` · ${note.text.length > room - 3 ? `${note.text.slice(0, room - 4)}…` : note.text}` : ''
-    const width = name.length + many.length + wrong.length + detail.length
+    const base = name.length + many.length + wrong.length
     const row = p.isUpper ? p.y / 4 - 2 : p.y / 4 + 1
-    const column = Math.max(0, Math.min(columns - width, Math.round(p.x / 2 - width / 2)))
-    write(c, column, row, name, st.isAlarm ? ink.red : (tint ?? (st.isLit ? ink.text : st.count > 0 ? ink.label : ink.faint)))
-    write(c, column + name.length, row, many, st.hot)
-    write(c, column + name.length + many.length, row, wrong, ink.red)
-    write(c, column + name.length + many.length + wrong.length, row, detail, note?.server === undefined ? (tint ?? ink.accent) : ink.mcp)
+    const column = Math.max(0, Math.min(columns - base, Math.round(p.x / 2 - base / 2)))
+    labels.push({ p, st, name, many, wrong, tint, row, column, base })
   })
+  for (const label of labels) {
+    const note = notes.find(n => n.station === label.p.id)
+    // The note takes the side with room, outward first, and stops before the next name or node on its row.
+    let left = label.column
+    let right = columns - (label.column + label.base)
+    for (const other of labels) {
+      if (other === label || other.row !== label.row) continue
+      const from = Math.min(other.column, other.p.x / 2 - 2)
+      const to = Math.max(other.column + other.base, other.p.x / 2 + 2)
+      if (from >= label.column + label.base) right = Math.min(right, from - (label.column + label.base))
+      else if (to <= label.column) left = Math.min(left, label.column - to)
+    }
+    const outward = label.p.x < cx ? -1 : 1
+    const outRoom = outward === -1 ? left : right
+    const side = outRoom >= 10 ? outward : (right >= left ? 1 : -1)
+    const room = (side === 1 ? right : left) - 1
+    const most = note === undefined ? 0 : room - 3
+    const text = note === undefined || most < 1 ? '' : note.text.length > most ? `${note.text.slice(0, Math.max(0, most - 1))}…` : note.text
+    const colour = note?.server === undefined ? (label.tint ?? ink.accent) : ink.mcp
+    write(c, label.column, label.row, label.name, label.st.isAlarm ? ink.red : (label.tint ?? (label.st.isLit ? ink.text : label.st.count > 0 ? ink.label : ink.faint)))
+    write(c, label.column + label.name.length, label.row, label.many, ink.hot)
+    write(c, label.column + label.name.length + label.many.length, label.row, label.wrong, ink.red)
+    if (text !== '') {
+      if (side === 1) write(c, label.column + label.base, label.row, ` · ${text}`, colour)
+      else write(c, label.column - text.length - 3, label.row, `${text} · `, colour)
+    }
+  }
 
   return c
 }

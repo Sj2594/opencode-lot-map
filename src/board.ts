@@ -153,8 +153,12 @@ export function notesOf(board: Board): BoardNote[] {
   }
   const notes: BoardNote[] = []
   for (const [station, entry] of last) {
+    // The MCP server is the name worth carrying; the feed row names the tool too.
     const shown = running.get(station) ?? entry
-    notes.push(shown.server === undefined ? { station, text: shown.label } : { station, text: shown.label, server: shown.server })
+    // The model's name already stands in the core, so its note keeps only the step and whether a subagent ran it.
+    const at = station === 'model' ? shown.label.indexOf(' · ') : -1
+    const text = shown.server ?? (at >= 0 ? shown.label.slice(at + 3) : shown.label)
+    notes.push(shown.server === undefined ? { station, text } : { station, text, server: shown.server })
   }
   return notes
 }

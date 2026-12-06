@@ -101,10 +101,10 @@ Options can be passed in the object form:
 The rows under the map fold finished calls that follow one another on the same station.
 
 **What is at work.** Each station writes the name of its running call beside its count — `Files 2 · config.ts`,
-`Skills 3 · frontend-design`, `Network 4 x2 · sharp-search: code` — or the last one seen. Model, Memory,
-Files, Agents and Skills use their own colours, and an MCP call is green. The feed row names the tool too.
-Code Mode hides the call inside its `execute` tool, so the map reads the server names out of the code
-(`tools["sharp-search"]`) without keeping the code.
+`Skills 3 · frontend-design`, `Network 4 x2 · sharp-search` — or the last one seen. Model, Memory, Files,
+Agents and Skills use their own colours, and an MCP call is green. The feed row names the MCP tool too
+(`sharp-search: code`). Code Mode hides the call inside its `execute` tool, so the map reads the server
+names out of the code (`tools["sharp-search"]`) without keeping the code.
 
 ## Options
 
@@ -113,8 +113,7 @@ The options are the original mod's, read from the plugin entry's `options`:
 `language`, `coreName`, `memoryServers`, `memoryCommands`, `memorySubcommands`, `memoryPaths`,
 `memoryLabels`, `serverStations`, `commandStations`, `theme`, `background`, `paneBackground`,
 `colors`, `layout`, `motion`, `textSize`, `logRows`, `terminalView`, `cellShape`, `openAtStart`,
-`keepClosed`, `subagentNames`, `contextCost`, `contextWindow`, `hookRecords`, `hookReasons`,
-`guardedHooks`.
+`keepClosed`, `subagentNames`, `contextCost`, `contextWindow`.
 
 `terminalView` is always `braille` here; the other views belong to the original mod's
 terminal picture support, which OpenCode renders natively instead.
