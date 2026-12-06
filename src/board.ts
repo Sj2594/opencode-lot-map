@@ -154,13 +154,14 @@ export function notesOf(board: Board): BoardNote[] {
   }
   const notes: BoardNote[] = []
   for (const [station, entry] of last) {
-    // Several subagents can run at once: the note takes turns with their short name and their full task.
+    // Several subagents can run at once: the note takes turns with their short name and their full task. With none
+    // running, the last one seen does the same.
     if (station === 'agents') {
+      const active = board.entries.filter(e => e.station === 'agents' && e.status === 'run')
+      const source = active.length > 0 ? active : [entry]
       const frames = [
         ...new Set(
-          board.entries
-            .filter(e => e.station === 'agents' && e.status === 'run')
-            .flatMap(e => (e.note === undefined || e.note === e.label ? [e.label] : [e.note, e.label])),
+          source.flatMap(e => (e.note === undefined || e.note === e.label ? [e.label] : [e.note, e.label])),
         ),
       ]
       if (frames.length > 0) {
