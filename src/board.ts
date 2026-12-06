@@ -1,0 +1,133 @@
+// The board, derived from OpenCode's messages: what the map draws and the rows under it.
+// Nothing here writes state; the message store is the source of truth.
+import type { Board, Entry, StationId } from './types'
+import { classifyTool } from './classify'
+import type { Setup } from './lib/setup'
+import { shortModel } from './lib/label'
+
+/** A message from OpenCode's store, narrowed to what the map reads. */
+export type Message = {
+  id: string
+  type: string
+  time?: { created?: number }
+  model?: { id?: string; providerID?: string }
+  finish?: string
+  text?: string
+  content?: Part[]
+  /** The subagent whose loop made the call; absent for the main loop. */
+  agentId?: string
+}
+
+type Part = {
+  type?: string
+  id?: string
+  name?: string
+  time?: { created?: number; ran?: number; completed?: number }
+  state?: { status?: string; input?: Record<string, unknown> }
+}
+
+const RUNNING = new Set(['streaming', 'running', 'pending'])
+const FAILED = new Set(['error', 'failed'])
+
+const statusOf = (status: string | undefined): Entry['status'] => {
+  if (status === undefined) return 'ok'
+  if (RUNNING.has(status)) return 'run'
+  return FAILED.has(status) ? 'err' : 'ok'
+}
+
+const when = (value: number | undefined, fallback: number): number => (typeof value === 'number' ? value : fallback)
+
+/** The board as the messages show it. `now` is not read here; the drawing reads it. */
+export function boardOf(messages: readonly Message[], setup: Setup): Board {
+  const entries: Entry[] = []
+  const counts: Partial<Record<StationId, number>> = {}
+  const faults: Partial<Record<StationId, number>> = {}
+  const agents = new Set<string>()
+  let model: string | undefined
+  let step = 0
+
+  const add = (entry: Entry): void => {
+    entries.push(entry)
+    counts[entry.station] = (counts[entry.station] ?? 0) + 1
+    if (entry.status === 'err' || entry.status === 'block') faults[entry.station] = (faults[entry.station] ?? 0) + 1
+    if (entry.agentId !== undefined && entry.status === 'run') agents.add(entry.agentId)
+  }
+
+  for (const message of messages) {
+    const createdAt = when(message.time?.created, 0)
+    const agentId = message.agentId
+    if (message.type === 'user') {
+      if (agentId !== undefined) continue
+      add({ id: `you:${message.id}`, station: 'you', label: setup.t.newMessage, from: 'inbound', startedAt: createdAt, endedAt: createdAt, status: 'ok' })
+      continue
+    }
+    if (message.type !== 'assistant') continue
+
+    const name = shortModel(message.model?.id ?? 'model')
+    if (agentId === undefined) model = message.model?.id
+    const index = agentId === undefined ? ++step : undefined
+    add({
+      id: `model:${message.id}`,
+      station: 'model',
+      label: `${name} · ${setup.t.step(index ?? 1)}${agentId === undefined ? '' : ` · ${setup.t.subagent}`}`,
+      from: agentId === undefined ? 'core' : 'agents',
+      startedAt: createdAt,
+      endedAt: message.finish === undefined ? undefined : createdAt,
+      status: message.finish === 'error' ? 'err' : message.finish === undefined ? 'run' : 'ok',
+      ...(agentId !== undefined ? { agentId } : {}),
+    })
+
+    let partIndex = 0
+    for (const part of message.content ?? []) {
+      if (part.type !== 'tool' || part.name === undefined) continue
+      const input = part.state?.input ?? {}
+      const seen = classifyTool(part.name, input, setup)
+      const startedAt = when(part.time?.created, createdAt)
+      const endedAt = part.time?.completed ?? part.time?.ran
+      const status = statusOf(part.state?.status)
+      add({
+        id: `tool:${message.id}:${part.id ?? partIndex++}`,
+        station: seen.station,
+        label: seen.label,
+        from: agentId === undefined ? 'core' : 'agents',
+        startedAt,
+        endedAt: status === 'run' ? undefined : when(endedAt, startedAt),
+        status,
+        ...(agentId !== undefined ? { agentId } : {}),
+        ...(seen.server !== undefined ? { server: seen.server } : {}),
+      })
+    }
+  }
+
+  entries.sort((a, b) => a.startedAt - b.startedAt)
+  return {
+    entries,
+    counts,
+    faults,
+    agents: [...agents],
+    ...(model !== undefined ? { model } : {}),
+    ...(step > 0 ? { step } : {}),
+  }
+}
+
+/** Which MCP server is being used: the one running, else the servers seen so far, newest count first. */
+export function mcpSummary(board: Board): string {
+  const calls = board.entries.filter(entry => entry.server !== undefined)
+  if (calls.length === 0) return 'none'
+  const running = calls.filter(entry => entry.status === 'run').pop()
+  if (running !== undefined) return `${running.server}: ${running.label.replace(/^.*?:\s*/, '')}`
+  const counts = new Map<string, number>()
+  for (const entry of calls) counts.set(entry.server!, (counts.get(entry.server!) ?? 0) + 1)
+  return [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([server, n]) => (n > 1 ? `${server} ×${n}` : server))
+    .join(' · ')
+}
+
+/** The MCP server to write beside its station on the map: the one running, else the one last seen. */
+export function mcpNote(board: Board): { station: StationId; text: string } | undefined {
+  const calls = board.entries.filter(entry => entry.server !== undefined)
+  const shown = calls.filter(entry => entry.status === 'run').pop() ?? calls[calls.length - 1]
+  return shown === undefined ? undefined : { station: shown.station, text: shown.server! }
+}

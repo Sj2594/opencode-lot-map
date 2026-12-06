@@ -1,0 +1,28 @@
+{
+  "name": "opencode-lot-map",
+  "version": "0.2.0",
+  "type": "module",
+  "description": "Lot Map for OpenCode: a live map of the work beside the session, in braille.",
+  "license": "MIT",
+  "exports": {
+    "./tui": "./src/tui.tsx"
+  },
+  "files": [
+    "src"
+  ],
+  "dependencies": {
+    "@opencode/plugin": "^2.4.3"
+  },
+  "peerDependencies": {
+    "@opentui/core": ">=0.8.0",
+    "@opentui/solid": ">=0.8.0",
+    "solid-js": ">=1.9.0"
+  },
+  "devDependencies": {
+    "@opentui/core": "latest",
+    "@opentui/solid": "latest",
+    "@types/node": "^22",
+    "solid-js": "^1.9.0",
+    "typescript": "^5.9.0"
+  }
+}
