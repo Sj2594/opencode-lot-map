@@ -1,7 +1,7 @@
 // Which station an OpenCode tool call belongs to and what to call it: a name, never content.
 import type { StationId } from './types'
 import type { Classified } from './lib/classify'
-import { hostOf, lastTwo, str } from './lib/label'
+import { hostOf, inMemoryPath, lastTwo, str } from './lib/label'
 import { classifyShell } from './lib/shell'
 import type { Setup } from './lib/setup'
 
@@ -21,7 +21,7 @@ export function classifyTool(name: string, input: Record<string, unknown>, setup
     if (tool === 'grep') return { station: 'files', label: lastTwo(path) || tool }
     if (tool === 'glob') return { station: 'files', label: lastTwo(path) || str(input.pattern) || tool }
     if (tool === 'list' || tool === 'ls') return { station: 'files', label: lastTwo(path) || tool }
-    return { station: path !== '' && isMemory(path, setup) ? 'memory' : 'files', label: lastTwo(path) || tool }
+    return { station: path !== '' && inMemoryPath(path, setup) ? 'memory' : 'files', label: lastTwo(path) || tool }
   }
   if (tool === 'bash' || tool === 'shell') return classifyShell(str(input.command), str(input.description), setup)
   if (tool === 'webfetch' || tool === 'web_fetch' || tool === 'fetch') return { station: 'web', label: hostOf(str(input.url)) }
@@ -63,15 +63,6 @@ function mcpOf(name: string, setup: Setup): { server: string; tool: string } | u
   const at = name.search(/[._]/)
   if (at <= 0 || at === name.length - 1) return undefined
   return { server: name.slice(0, at), tool: name.slice(at + 1) }
-}
-
-function isMemory(path: string, setup: Setup): boolean {
-  // The path comes with Windows separators or Unix ones, and a memory path may be written either way.
-  const shown = path.replaceAll('\\', '/')
-  return setup.memoryPaths.some(part => {
-    const want = part.replaceAll('\\', '/')
-    return want !== '' && shown.includes(want)
-  })
 }
 
 /** The MCP servers a Code Mode snippet names: `tools["sharp-search"]`, `tools['x']`, `tools.x`. */

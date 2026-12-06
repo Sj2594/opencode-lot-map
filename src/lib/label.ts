@@ -58,10 +58,23 @@ export function clean(label: string, max = 120): string {
   return cut(text, max)
 }
 
+/** Whether a path lies in one of the memory paths the person named, on either separator. */
+export const inMemoryPath = (path: string, setup: Setup): boolean => {
+  const p = slashes(path)
+  return setup.memoryPaths.some(raw => {
+    const part = slashes(raw)
+    if (part === '') return false
+    // A trailing slash names a folder: it must start a path segment, so `memory/` is not `notmemory/`.
+    if (!part.endsWith('/')) return p.includes(part)
+    const dir = part.replace(/\/+$/, '')
+    return p === dir || p.startsWith(`${dir}/`) || p.includes(`/${dir}/`)
+  })
+}
+
 /** Claude Code's own memory folder counts for everyone; anything else is the person's to name. */
 export const isMemoryPath = (path: string, setup: Setup): boolean => {
   const p = slashes(path)
-  return /\/\.claude\/projects\/[^/]+\/memory\//.test(p) || setup.memoryPaths.some(part => p.includes(slashes(part)))
+  return /\/\.claude\/projects\/[^/]+\/memory\//.test(p) || inMemoryPath(path, setup)
 }
 export const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
