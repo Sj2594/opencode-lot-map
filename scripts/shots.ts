@@ -6,12 +6,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { boardOf, contextOf, mcpNote } from '../src/board'
+import { boardOf, contextOf, notesOf } from '../src/board'
 import type { Message } from '../src/board'
-import { paintBraille, rowsOf } from '../src/lib/braille'
+import { paintBraille, runsOf } from '../src/lib/braille'
 import { drawMap } from '../src/lib/draw'
 import { setupFrom } from '../src/lib/setup'
-import { feedLines, nowLine, tallyLine } from '../src/rows'
+import { feedLines, nowLine, tallyLine, tintOf } from '../src/rows'
 
 const CHROME = [
   process.env.CHROME,
@@ -101,23 +101,29 @@ const drawn = percent === undefined ? board : { ...board, context: percent }
 
 // --- the desktop map ---------------------------------------------------------------------------
 const svg = join(scratch, 'lot-map.svg')
-writeFileSync(svg, drawMap(drawn, now, setup, mcpNote(drawn)))
+writeFileSync(svg, drawMap(drawn, now, setup, notesOf(drawn)))
 shoot(svg, join(docs, 'lot-map.png'), 920, 860)
 
 // --- the braille panel -------------------------------------------------------------------------
 const width = 76
-const rows = rowsOf(paintBraille(drawn, now, setup, width, 21, mcpNote(drawn)))
+const cells = paintBraille(drawn, now, setup, width, 21, notesOf(drawn))
 const nowRow = nowLine(drawn, setup)
 const between = (left: string, right: string): string => ' '.repeat(Math.max(1, width - left.length - right.length))
+const escaped = (text: string): string => text.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c] as string)
+const inked = (text: string, color: string | undefined): string => `<span style="color:${color ?? '#ece7da'}">${escaped(text)}</span>`
+const map = runsOf(cells)
+  .map(line => line.map(run => inked(run.text, run.color)).join(''))
+  .join('\n')
+const feed = feedLines(drawn, setup, 6).map(row => {
+  const left = ` ${row.station} ${row.text}`
+  return `${escaped(row.mark)}${inked(left, tintOf(row.id, setup))}${between(`${row.mark}${left}`, row.took)}${escaped(row.took)}`
+})
 const lines = [
-  ...rows,
+  map,
   '',
-  `${nowRow.what}${between(nowRow.what, nowRow.meter)}${nowRow.meter}`,
-  tallyLine(drawn, setup),
-  ...feedLines(drawn, setup, 6).map(row => {
-    const left = ` ${row.station} ${row.text}`
-    return `${row.mark}${left}${between(`${row.mark}${left}`, row.took)}${row.took}`
-  }),
+  escaped(`${nowRow.what}${between(nowRow.what, nowRow.meter)}${nowRow.meter}`),
+  escaped(tallyLine(drawn, setup)),
+  ...feed,
 ]
 const html = join(scratch, 'terminal.html')
 writeFileSync(
@@ -125,7 +131,7 @@ writeFileSync(
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
 html, body { margin: 0; background: #15161c; }
 pre { margin: 0; padding: 20px 22px; color: #ece7da; font: 13px/1.35 ui-monospace, Consolas, monospace; }
-</style></head><body><pre>${lines.join('\n').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c] as string)}</pre></body></html>`,
+</style></head><body><pre>${lines.join('\n')}</pre></body></html>`,
 )
 shoot(html, join(docs, 'terminal.png'), 660, 600)
 

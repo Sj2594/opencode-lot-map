@@ -1,6 +1,6 @@
 // How the board is drawn: one SVG, the agent in the centre and a station for each kind of work.
 // Nothing here touches the engine.
-import type { Board, Entry, StationId } from '../types'
+import type { Board, BoardNote, Entry, StationId } from '../types'
 import { formatTokens, shortModel } from './classify'
 import { DARK, LIGHT, lightRules } from './palette'
 import type { Palette } from './palette'
@@ -173,14 +173,11 @@ type Scene = {
   shift: number
   /** The context each station's calls added, with `contextCost` on: the count line says it too. */
   spent: Board['spent'] | undefined
-  /** Which MCP server was used last or is running, written beside its station's count. */
-  note: MapNote | undefined
+  /** What each station writes beside its count: the MCP server at work, or the name of its last call. */
+  notes: readonly BoardNote[]
 }
 
-/** The server to write beside a station: the one at work now, else the one last seen. */
-export type MapNote = { station: StationId; text: string }
-
-function station(s: (typeof STATIONS)[number], i: number, { entries, board, now, c, names, isStill, shift, spent, note }: Scene): { under: string; over: string } {
+function station(s: (typeof STATIONS)[number], i: number, { entries, board, now, c, names, isStill, shift, spent, notes }: Scene): { under: string; over: string } {
   const p = place(i, shift)
   const x = n1(p.x)
   const y = n1(p.y)
@@ -232,12 +229,15 @@ function station(s: (typeof STATIONS)[number], i: number, { entries, board, now,
         ? `${lit} opacity="0"><animate attributeName="opacity" values="1;0" begin="${clock(-fade)}" dur="${clock(span)}" fill="freeze"/></circle>`
         : ''
   const glyphColor = isAlarm ? c.red : isLit ? hot : s.id === 'memory' && count > 0 ? main : c.ash
+  // Each station with a color of its own keeps it on the name, so the map reads at a glance.
+  const tint =
+    s.id === 'model' ? c.accent : s.id === 'memory' ? c.mem : s.id === 'files' ? c.file : s.id === 'agents' ? c.agent : s.id === 'skills' ? c.skill : undefined
   // The words stand on a rim of the ground's own color, so a line that passes behind them never strikes them through.
   const rim = `paint-order="stroke" stroke="${c.ground}" stroke-width="3.5" stroke-linejoin="round"`
   let over =
     `<circle cx="${x}" cy="${y}" r="${NODE}" fill="${c.raised}" stroke="${c.line}" stroke-width="1.2"/>${cooling}` +
     `<path transform="translate(${x} ${y})" d="${s.icon}" fill="none" stroke="${glyphColor}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>` +
-    `<text x="${x}" y="${n1(p.y + NODE + 15)}" text-anchor="middle" ${FONT} font-size="11.5" ${rim} fill="${isLit || isAlarm ? c.bone : c.ash}">${names[s.id]}</text>`
+    `<text x="${x}" y="${n1(p.y + NODE + 15)}" text-anchor="middle" ${FONT} font-size="11.5" ${rim} fill="${isAlarm ? c.red : (tint ?? (isLit ? c.bone : c.ash))}">${names[s.id]}</text>`
 
   if (count > 0) {
     // Memory keeps two counts: what was asked for, and what a hook brought down unasked.
@@ -248,9 +248,11 @@ function station(s: (typeof STATIONS)[number], i: number, { entries, board, now,
     // With `contextCost`, after the counts, about how much the station's calls added to the context: in the counts' own colour.
     const tokens = spent?.[s.id] ?? 0
     const cost = tokens > 0 ? ` · ${formatTokens(tokens)}` : ''
-    // The MCP server at work sits after the counts, as it does on the braille map.
-    const server = note?.station === s.id ? (note.text.length > 22 ? `${note.text.slice(0, 21)}…` : note.text) : ''
-    const detail = server === '' ? '' : `<tspan fill="${c.accent}">${escapeXml(` · ${server}`)}</tspan>`
+    // The name of the call at work, or the last one seen, sits after the counts, as it does on the braille map.
+    const note = notes.find(n => n.station === s.id)
+    const text = note === undefined ? '' : note.text.length > 22 ? `${note.text.slice(0, 21)}…` : note.text
+    const noteInk = note?.server === undefined ? (tint ?? c.dim) : c.mcp
+    const detail = text === '' ? '' : `<tspan fill="${noteInk}">${escapeXml(` · ${text}`)}</tspan>`
     over += `<text x="${x}" y="${n1(p.y + NODE + 28)}" text-anchor="middle" ${FONT} font-size="9.5" ${rim} fill="${c.dim}">${figures}${cost}${detail}</text>`
   }
 
@@ -272,7 +274,7 @@ function station(s: (typeof STATIONS)[number], i: number, { entries, board, now,
 
 
 /** The board as one SVG. With `contextCost` on, each station's count line also says how much of the context its calls added. */
-export function drawMap(board: Board, now: number, setup: Setup, note?: MapNote): string {
+export function drawMap(board: Board, now: number, setup: Setup, notes: readonly BoardNote[] = []): string {
   const c: Palette = { ...(setup.theme === 'light' ? LIGHT : DARK), ...setup.colors }
   // How many places the ring is turned. The stations keep their order, so the far side of the person is always the network.
   const shift = setup.layout === 'you-bottom' ? STATIONS.length / 2 : 0
@@ -309,7 +311,7 @@ export function drawMap(board: Board, now: number, setup: Setup, note?: MapNote)
     if (worn > 0) body += `${line} stroke="${s.id === 'memory' ? c.mem : c.accent}" opacity="${n1(worn * 0.55)}"/>`
   })
 
-  const scene: Scene = { entries: recent, board, now, c, names: setup.t.stations, isStill, shift, spent: setup.contextCost ? board.spent : undefined, note }
+  const scene: Scene = { entries: recent, board, now, c, names: setup.t.stations, isStill, shift, spent: setup.contextCost ? board.spent : undefined, notes }
   const drawn = STATIONS.map((s, i) => station(s, i, scene))
   body += drawn.map(d => d.under).join('')
   // The route is where the work went last: a call left running long ago adds no leg to it.

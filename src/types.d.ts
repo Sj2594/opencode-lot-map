@@ -4,6 +4,14 @@ export type StationId =
 
 export type Status = 'run' | 'ok' | 'err' | 'block'
 
+/** What a station writes beside its count: the MCP server at work, else the name of its running or last call. */
+export type BoardNote = {
+  station: StationId
+  text: string
+  /** The MCP server the call belongs to, when it is known: the note is drawn in the MCP colour. */
+  server?: string
+}
+
 /** One action on the map. Labels carry names and record numbers, never the text of a memory. */
 export type Entry = {
   id: string

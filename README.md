@@ -100,10 +100,11 @@ Options can be passed in the object form:
 
 The rows under the map fold finished calls that follow one another on the same station.
 
-**Which MCP is in use.** The map writes the server beside its station's name — `Network 4 x2 · sharp-search`
-— for the MCP call running now, or the last one seen. The feed row names the tool too
-(`sharp-search: fetch`). Code Mode hides the call inside its `execute` tool, so the map reads the server
-names out of the code (`tools["sharp-search"]`) without keeping the code.
+**What is at work.** Each station writes the name of its running call beside its count — `Files 2 · config.ts`,
+`Skills 3 · frontend-design`, `Network 4 x2 · sharp-search: code` — or the last one seen. Model, Memory,
+Files, Agents and Skills use their own colours, and an MCP call is green. The feed row names the tool too.
+Code Mode hides the call inside its `execute` tool, so the map reads the server names out of the code
+(`tools["sharp-search"]`) without keeping the code.
 
 ## Options
 

@@ -11,6 +11,12 @@ export type Palette = {
   accent: string
   hot: string
   red: string
+  /** Which MCP server is at work, beside its station. */
+  mcp: string
+  /** The stations' own colors, so each is told apart at a glance. */
+  file: string
+  agent: string
+  skill: string
   mem: string
   memHot: string
   /** The route between stations: as light as the words on a dark ground, a soft grey on a light one, where a thin dark line weighs much more. */
@@ -28,6 +34,10 @@ export const DARK: Palette = {
   accent: '#e1ac6e',
   hot: '#f0c595',
   red: '#e8654f',
+  mcp: '#6fcf7a',
+  file: '#7fb4ff',
+  agent: '#b18cff',
+  skill: '#e3c96b',
   mem: '#62c7ba',
   memHot: '#a5e6dc',
   // One step away from `bone`, so that the light rules can give the route a color of its own.
@@ -45,6 +55,10 @@ export const LIGHT: Palette = {
   accent: '#b8762a',
   hot: '#8f560f',
   red: '#c5402b',
+  mcp: '#2f8b46',
+  file: '#2f63b8',
+  agent: '#6a3fd0',
+  skill: '#8a6d10',
   mem: '#1c8c81',
   memHot: '#136a62',
   trail: '#9c978b',
@@ -75,6 +89,10 @@ export const COLOR_NAMES: Record<string, keyof Palette> = Object.assign(Object.c
   accent: 'accent',
   active: 'hot',
   error: 'red',
+  mcp: 'mcp',
+  files: 'file',
+  agents: 'agent',
+  skills: 'skill',
   memory: 'mem',
   memoryActive: 'memHot',
   route: 'trail',

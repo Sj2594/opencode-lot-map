@@ -4,12 +4,12 @@ import { Plugin, usePlugin } from '@opencode/plugin/tui'
 import type { Context, PanelInput } from '@opencode/plugin/tui/context'
 import { ErrorBoundary, For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
 
-import { boardOf, contextOf, mcpNote } from './board'
+import { boardOf, contextOf, notesOf } from './board'
 import type { Message } from './board'
 import { brailleSize, paintBraille, runsOf } from './lib/braille'
 import { setupFrom } from './lib/setup'
 import type { Setup } from './lib/setup'
-import { feedLines, nowLine, tallyLine } from './rows'
+import { feedLines, nowLine, tallyLine, tintOf } from './rows'
 
 const PANEL = 'lot-map.map'
 /** How often the map moves while a call runs. */
@@ -83,12 +83,12 @@ function MapPanel(props: { panel: PanelInput; setup: Setup }) {
     const percent = contextOf(messages(), window())
     return percent === undefined ? drawn : { ...drawn, context: percent }
   })
-  const note = createMemo(() => mcpNote(board()))
+  const notes = createMemo(() => notesOf(board()))
   const size = createMemo(() => brailleSize(Math.max(20, (props.panel.width || 0) - 2), PANEL_ROWS))
   const lines = createMemo(() => {
     const cells = size()
     if (cells === undefined) return []
-    return runsOf(paintBraille(board(), now(), props.setup, cells.columns, cells.rows, note()))
+    return runsOf(paintBraille(board(), now(), props.setup, cells.columns, cells.rows, notes()))
   })
   const feed = createMemo(() => feedLines(board(), props.setup, FEED_ROWS))
   const nowRow = createMemo(() => nowLine(board(), props.setup))
@@ -127,7 +127,7 @@ function MapPanel(props: { panel: PanelInput; setup: Setup }) {
             return (
               <text>
                 <span {...{ fg: row.status === 'ok' ? muted() : base() }}>{row.mark}</span>
-                <span {...{ fg: row.status === 'ok' ? muted() : base() }}>{left}</span>
+                <span {...{ fg: tintOf(row.id, props.setup) ?? (row.status === 'ok' ? muted() : base()) }}>{left}</span>
                 <span {...{ fg: muted() }}>{`${between(`${row.mark}${left}`, row.took)}${row.took}`}</span>
               </text>
             )

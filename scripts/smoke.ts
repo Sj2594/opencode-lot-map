@@ -1,5 +1,5 @@
 // Offline smoke test: a made-up session through the same board and drawing the panel uses.
-import { boardOf, contextOf, mcpNote, mcpSummary } from '../src/board'
+import { boardOf, contextOf, mcpSummary, notesOf } from '../src/board'
 import type { Message } from '../src/board'
 import { paintBraille, rowsOf } from '../src/lib/braille'
 import { setupFrom } from '../src/lib/setup'
@@ -41,7 +41,7 @@ const board = boardOf(messages, setup)
 const percent = contextOf(messages, 200_000)
 const drawn = percent === undefined ? board : { ...board, context: percent }
 const size = { columns: 76, rows: 21 }
-const rows = rowsOf(paintBraille(drawn, now, setup, size.columns, size.rows, mcpNote(drawn)))
+const rows = rowsOf(paintBraille(drawn, now, setup, size.columns, size.rows, notesOf(drawn)))
 console.log(rows.join('\n'))
 console.log('---')
 const nowRow = nowLine(drawn, setup)

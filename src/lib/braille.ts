@@ -3,7 +3,7 @@
 // `STATIONS`, the colors from the palette, the words from the language's table and the timings from the first
 // drawing, and names none of them itself. What it leaves out of the first drawing is listed in the README.
 // Nothing here touches the engine.
-import type { Board, Entry, StationId } from '../types'
+import type { Board, BoardNote, Entry, StationId } from '../types'
 import { formatTokens, shortModel } from './classify'
 import { ALARM_MS, DONE_MS, GLOW_MS, PULSE_MS, SWITCH_MS, shownOf } from './draw'
 import { DARK, LIGHT } from './palette'
@@ -160,7 +160,7 @@ export function runsOf(c: Cells): Run[][] {
 
 // ---- colors --------------------------------------------------------------------------------------
 
-type Ink = { ground: number; text: number; label: number; faint: number; line: number; accent: number; hot: number; red: number; mem: number; memHot: number }
+type Ink = { ground: number; text: number; label: number; faint: number; line: number; accent: number; hot: number; red: number; mcp: number; file: number; agent: number; skill: number; mem: number; memHot: number }
 
 const rgb = (hex: string): number => Number.parseInt(hex.slice(1), 16)
 
@@ -195,6 +195,10 @@ function inkOf(setup: Setup): Ink {
     accent: rgb(p.accent),
     hot: rgb(p.hot),
     red: rgb(p.red),
+    mcp: rgb(p.mcp),
+    file: rgb(p.file),
+    agent: rgb(p.agent),
+    skill: rgb(p.skill),
     mem: rgb(p.mem),
     memHot: rgb(p.memHot),
   }
@@ -307,11 +311,8 @@ export function sumsFit(setup: Setup, columns: number, rows: number, counts: Boa
 
 const isBad = (e: Entry): boolean => e.status === 'block' || e.status === 'err'
 
-/** A note drawn on the map beside a station's name: which MCP server is at work, for one. */
-export type MapNote = { station: StationId; text: string }
-
 /** The map at `now`, on `columns` by `rows` cells: the stations in a ring around the core, a spoke to each, pulses on the spokes. */
-export function paintBraille(board: Board, now: number, setup: Setup, columns: number, rows: number, note?: MapNote): Cells {
+export function paintBraille(board: Board, now: number, setup: Setup, columns: number, rows: number, notes: readonly BoardNote[] = []): Cells {
   const ink = inkOf(setup)
   const c = blank(columns, rows, ink.ground)
   const names = setup.t.stations
@@ -432,19 +433,22 @@ export function paintBraille(board: Board, now: number, setup: Setup, columns: n
     const faults = board.faults?.[p.id] ?? 0
     const tokens = spent?.[p.id] ?? 0
     const name = `${names[p.id]}${st.count > 0 ? ` ${st.count}` : ''}${tokens > 0 ? ` +${formatTokens(tokens)}` : ''}`
+    // Each station with a color of its own keeps it on the name, so the map reads at a glance.
+    const tint = p.id === 'model' ? ink.accent : p.id === 'memory' ? ink.mem : p.id === 'files' ? ink.file : p.id === 'agents' ? ink.agent : p.id === 'skills' ? ink.skill : undefined
     // Beside the name: how many run at once, and what went wrong since the last message.
     const many = st.running > 1 ? ` x${st.running}` : ''
     const wrong = faults > 0 ? ` !${faults > 99 ? '99+' : faults}` : ''
-    // The note (which MCP server, say) goes after them, as far as the line has room for it.
+    // The note (which MCP server, or the name of the call) goes after them, as far as the line has room for it.
+    const note = notes.find(n => n.station === p.id)
     const room = columns - name.length - many.length - wrong.length - 2
-    const detail = note?.station === p.id && room >= 5 ? ` · ${note.text.length > room - 3 ? `${note.text.slice(0, room - 4)}…` : note.text}` : ''
+    const detail = note !== undefined && room >= 5 ? ` · ${note.text.length > room - 3 ? `${note.text.slice(0, room - 4)}…` : note.text}` : ''
     const width = name.length + many.length + wrong.length + detail.length
     const row = p.isUpper ? p.y / 4 - 2 : p.y / 4 + 1
     const column = Math.max(0, Math.min(columns - width, Math.round(p.x / 2 - width / 2)))
-    write(c, column, row, name, st.isAlarm ? ink.red : st.isLit ? ink.text : st.count > 0 ? ink.label : ink.faint)
+    write(c, column, row, name, st.isAlarm ? ink.red : (tint ?? (st.isLit ? ink.text : st.count > 0 ? ink.label : ink.faint)))
     write(c, column + name.length, row, many, st.hot)
     write(c, column + name.length + many.length, row, wrong, ink.red)
-    write(c, column + name.length + many.length + wrong.length, row, detail, ink.accent)
+    write(c, column + name.length + many.length + wrong.length, row, detail, note?.server === undefined ? (tint ?? ink.accent) : ink.mcp)
   })
 
   return c

@@ -3,12 +3,12 @@ import { Command, MenuItem, Panel, Plugin } from '@opencode/plugin/gui'
 import type { MountedSession, PanelTab, SessionPanelMenuItem } from '@opencode/plugin/gui'
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
 
-import { boardOf, contextOf, mcpNote } from './board'
+import { boardOf, contextOf, notesOf } from './board'
 import type { Message } from './board'
 import { drawMap } from './lib/draw'
 import { setupFrom } from './lib/setup'
 import type { Setup } from './lib/setup'
-import { feedLines, nowLine, tallyLine } from './rows'
+import { feedLines, nowLine, tallyLine, tintOf } from './rows'
 
 /** The panel's tab id; the host keys it as `${plugin}:map`. */
 const TAB = 'map'
@@ -111,13 +111,13 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
     const percent = contextOf(messages(), window())
     return percent === undefined ? drawn : { ...drawn, context: percent }
   })
-  const note = createMemo(() => mcpNote(board()))
+  const notes = createMemo(() => notesOf(board()))
   const nowRow = createMemo(() => nowLine(board(), props.setup))
   const tally = createMemo(() => tallyLine(board(), props.setup))
   const feed = createMemo(() => feedLines(board(), props.setup, FEED_ROWS))
 
   // The drawing, remade when the board changes; the browser plays its animations from there.
-  const svg = createMemo(() => drawMap(board(), Date.now(), props.setup, note()))
+  const svg = createMemo(() => drawMap(board(), Date.now(), props.setup, notes()))
 
   let host: HTMLDivElement | undefined
   createEffect(() => {
@@ -141,7 +141,7 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
         <For each={feed()}>
           {row => (
             <div class="row" style={{ opacity: row.status === 'ok' ? 0.6 : 1 }}>
-              <span class="words">{`${row.mark} ${row.station} ${row.text}`}</span>
+              <span class="words" style={{ color: tintOf(row.id, props.setup) }}>{`${row.mark} ${row.station} ${row.text}`}</span>
               <span class="time">{row.took}</span>
             </div>
           )}

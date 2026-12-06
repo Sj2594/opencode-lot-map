@@ -1,6 +1,6 @@
 // The board, derived from OpenCode's messages: what the map draws and the rows under it.
 // Nothing here writes state; the message store is the source of truth.
-import type { Board, Entry, StationId } from './types'
+import type { Board, BoardNote, Entry, StationId } from './types'
 import { classifyTool } from './classify'
 import type { Setup } from './lib/setup'
 import { shortModel } from './lib/label'
@@ -143,9 +143,18 @@ export function mcpSummary(board: Board): string {
     .join(' · ')
 }
 
-/** The MCP server to write beside its station on the map: the one running, else the one last seen. */
-export function mcpNote(board: Board): { station: StationId; text: string } | undefined {
-  const calls = board.entries.filter(entry => entry.server !== undefined)
-  const shown = calls.filter(entry => entry.status === 'run').pop() ?? calls[calls.length - 1]
-  return shown === undefined ? undefined : { station: shown.station, text: shown.server! }
+/** What each station writes beside its count: the name of its running call, else the last one seen. */
+export function notesOf(board: Board): BoardNote[] {
+  const running = new Map<StationId, Entry>()
+  const last = new Map<StationId, Entry>()
+  for (const entry of board.entries) {
+    last.set(entry.station, entry)
+    if (entry.status === 'run') running.set(entry.station, entry)
+  }
+  const notes: BoardNote[] = []
+  for (const [station, entry] of last) {
+    const shown = running.get(station) ?? entry
+    notes.push(shown.server === undefined ? { station, text: shown.label } : { station, text: shown.label, server: shown.server })
+  }
+  return notes
 }
