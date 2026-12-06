@@ -6,6 +6,7 @@ original's animated SVG in the desktop app. It is a port of
 
 Tool calls, model steps, subagents, skills and shell commands light up their station as they
 happen. Everything runs on your machine; the map is derived from the session's own messages.
+The map opens by itself when a session starts; `/lot-map`, or `alt+m` in the terminal, toggles it.
 
 ## Install
 
@@ -111,11 +112,15 @@ The options are the original mod's, read from the plugin entry's `options`:
 `terminalView` is always `braille` here; the other views belong to the original mod's
 terminal picture support, which OpenCode renders natively instead.
 
+`openAtStart` (default `true`) opens the panel by itself when a session starts; with it off the
+map waits for `/lot-map`. `keepClosed` (default `false`) keeps a session where you closed the map
+shut when you come back to it; `/lot-map`, the **+** menu or the command palette opens it again.
+
 ## Layout
 
 ```
 src/
-  tui.tsx        the OpenCode TUI part: the session panel, the /lot-map command
+  tui.tsx        the OpenCode TUI part: the session panel, its auto-open and toggle, /lot-map
   gui.tsx        the OpenCode Desktop part: the same board as the original's SVG in a side panel
   board.ts       derives the board from OpenCode's messages
   rows.ts        the line of now, the counts and the feed rows under the map
