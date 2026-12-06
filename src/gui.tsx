@@ -14,6 +14,29 @@ import { feedLines, nowLine, tallyLine } from './rows'
 const TAB = 'map'
 /** Rows under the map: the line of now, the counts, and the feed, as the original lot-map keeps them. */
 const FEED_ROWS = 8
+/** The sessions the map was turned off in, so `keepClosed` keeps it shut when the session is entered again. */
+const CLOSED = 'opencode-lot-map:closed'
+/** How many of the newest turned-off sessions are kept. */
+const CLOSED_LIMIT = 200
+
+function shutList(): string[] {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(CLOSED) ?? '[]')
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function rememberShut(sessionID: string, shut: boolean): void {
+  try {
+    const ids = shutList().filter(id => id !== sessionID)
+    if (shut) ids.push(sessionID)
+    window.localStorage.setItem(CLOSED, JSON.stringify(ids.slice(-CLOSED_LIMIT)))
+  } catch {
+    // Without storage the map still opens; only `keepClosed` is forgotten.
+  }
+}
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
 
@@ -138,9 +161,41 @@ export default Plugin.define({
       terminalView: 'braille',
     })
     const key = `${ctx.id}:${TAB}`
+
+    // The map opens by itself when a session is entered, unless `openAtStart` is off or `keepClosed` remembers it shut.
+    let entered: string | undefined
+    createEffect(() => {
+      const session = ctx.sessions.current()
+      if (session === undefined) {
+        entered = undefined
+        return
+      }
+      if (session.id === entered) return
+      entered = session.id
+      if (!setup.openAtStart) return
+      if (setup.keepClosed && shutList().includes(session.id)) return
+      ctx.layout.open(key, session)
+    })
+
+    // A tab the person closed by hand is remembered for `keepClosed`; the effect above opens only when a session is entered.
+    let openedFor: string | undefined
+    createEffect(() => {
+      const session = ctx.sessions.current()
+      if (session === undefined) return
+      if (ctx.layout.state(key, session) !== 'closed') {
+        openedFor = session.id
+        return
+      }
+      if (openedFor !== session.id) return
+      openedFor = undefined
+      if (setup.keepClosed) rememberShut(session.id, true)
+    })
+
     const open = (): void => {
       const session = ctx.sessions.current()
-      if (session !== undefined) ctx.layout.open(key, session)
+      if (session === undefined) return
+      rememberShut(session.id, false)
+      ctx.layout.open(key, session)
     }
     const tab: PanelTab = { id: TAB, title: setup.t.title, closable: 'hover' }
 

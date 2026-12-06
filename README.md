@@ -25,14 +25,12 @@ npm install --prefix opencode-lot-map
 ```
 
 The path is the clone's absolute path, in the form `file:///C:/code/opencode-lot-map` on
-Windows. Then, in a session, run:
+Windows. The map opens in the session panel by itself when a session starts, so there is
+nothing to type. Press `f` for full screen, `alt+m` (or `/lot-map`) to toggle it; the braille
+map needs at least 50 columns, and the panel offers full screen when the terminal can.
 
-```
-/lot-map
-```
-
-The map opens in the session panel. Press `f` for full screen; the braille map needs at least
-50 columns, and the panel offers full screen when the terminal can.
+Set `openAtStart` to `false` to keep it closed until you ask, and `keepClosed` to `true` to
+keep a session you closed it in shut when you come back to it.
 
 ## Desktop app
 
@@ -52,8 +50,9 @@ npm run build --prefix opencode-lot-map
 }
 ```
 
-The same `options` apply. In a session, open the map from the **+** menu by the side panel tabs,
-from the command palette, or with `/lot-map`. The map is drawn as the original's SVG, with its
+The same `options` apply. The map opens by itself in the side panel when a session starts, so
+there is nothing to type; you can also open it from the **+** menu by the side panel tabs, from
+the command palette, or with `/lot-map`. The map is drawn as the original's SVG, with its
 pulses, trails and breathing core animated by the browser, and the same line of now, counts and
 feed rows beneath it.
 

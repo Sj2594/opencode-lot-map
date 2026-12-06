@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 // Lot Map for OpenCode: the session's work as a braille map in a panel beside the chat.
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
-import type { PanelInput } from '@opencode/plugin/tui/context'
+import type { Context, PanelInput } from '@opencode/plugin/tui/context'
 import { ErrorBoundary, For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
 
 import { boardOf, contextOf, mcpNote } from './board'
@@ -138,6 +138,43 @@ function MapPanel(props: { panel: PanelInput; setup: Setup }) {
   )
 }
 
+/** The sessions the map was turned off in, so `keepClosed` can keep it shut when the session is entered again. */
+const CLOSED = 'lot-map.closed'
+/** How many of the newest turned-off sessions are kept. */
+const CLOSED_LIMIT = 200
+
+/**
+ * Shows the map when a session is entered, so it is there without `/lot-map`. `openAtStart` off keeps it for the
+ * command. With `keepClosed` on, a session the person closed it in stays shut until the command opens it again.
+ */
+function AutoOpen(props: { context: Context; setup: Setup; shut: () => readonly string[]; remember: (sessionID: string, shut: boolean) => void }) {
+  let entered: string | undefined
+  let shown: string | undefined
+
+  createEffect(() => {
+    const route = props.context.ui.router.current()
+    const panel = props.context.ui.panel.current()
+    const session = route.type === 'session' ? route.sessionID : undefined
+
+    if (session !== undefined && panel?.name === PANEL && panel.sessionID === session) shown = session
+
+    // It was open here and is now closed: the close mark, for `keepClosed` to remember.
+    if (session !== undefined && session === entered && shown === session && panel === undefined) {
+      shown = undefined
+      props.remember(session, true)
+    }
+
+    if (session === entered) return
+    entered = session
+    shown = undefined
+    if (session === undefined || !props.setup.openAtStart) return
+    if (props.setup.keepClosed && props.shut().includes(session)) return
+    if (props.context.ui.panel.open(PANEL)) shown = session
+  })
+
+  return null
+}
+
 export default Plugin.define({
   id: 'lot-map',
   setup(context) {
@@ -147,6 +184,19 @@ export default Plugin.define({
       coreName: typeof options.coreName === 'string' && options.coreName !== '' ? options.coreName : 'OPENCODE',
       terminalView: 'braille',
     })
+    const [closed, setClosed] = context.storage.store(CLOSED, { initial: { sessions: [] as string[] } })
+    const remember = (sessionID: string, shut: boolean): void => {
+      if (closed.sessions.includes(sessionID) === shut) return
+      void setClosed(draft => {
+        if (shut) {
+          draft.sessions.push(sessionID)
+          if (draft.sessions.length > CLOSED_LIMIT) draft.sessions.splice(0, draft.sessions.length - CLOSED_LIMIT)
+          return
+        }
+        const at = draft.sessions.indexOf(sessionID)
+        if (at >= 0) draft.sessions.splice(at, 1)
+      })
+    }
 
     const unregister = context.ui.slot({
       append: 'session.panel',
@@ -158,23 +208,40 @@ export default Plugin.define({
         </Show>
       ),
     })
+    const unregisterAuto = context.ui.slot({
+      append: 'app',
+      render: () => <AutoOpen context={context} setup={setup} shut={() => closed.sessions} remember={remember} />,
+    })
 
     context.keymap.layer(() => ({
       mode: 'global',
       commands: [
         {
           id: 'lot-map.open',
-          title: 'Lot Map',
-          group: 'Lot Map',
+          title: setup.t.title,
+          description: setup.t.command,
+          group: setup.t.title,
+          bind: 'alt+m',
           palette: true,
           slash: { name: 'lot-map' },
           run: () => {
+            const route = context.ui.router.current()
+            if (route.type !== 'session') return
+            const panel = context.ui.panel.current()
+            if (panel?.name === PANEL && panel.sessionID === route.sessionID) {
+              context.ui.panel.close()
+              return
+            }
+            remember(route.sessionID, false)
             context.ui.panel.open(PANEL)
           },
         },
       ],
     }))
 
-    return unregister
+    return () => {
+      unregister()
+      unregisterAuto()
+    }
   },
 })
