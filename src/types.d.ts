@@ -28,6 +28,8 @@ export type Entry = {
   task?: string
   /** The MCP server the call belongs to, when it is known. */
   server?: string
+  /** What the map writes beside the station when the label is too long for it: the subagent's own name, not its task. */
+  note?: string
   /** A moment the map marks: the model changed, or the answer is ready. */
   mark?: 'switch' | 'done'
   /** With `contextCost`: about how many tokens the context grew by with this call's answer. A number, never content. */

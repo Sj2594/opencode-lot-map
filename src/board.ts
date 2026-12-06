@@ -97,6 +97,7 @@ export function boardOf(messages: readonly Message[], setup: Setup): Board {
         status,
         ...(agentId !== undefined ? { agentId } : {}),
         ...(seen.server !== undefined ? { server: seen.server } : {}),
+        ...(seen.note !== undefined ? { note: seen.note } : {}),
       })
     }
   }
@@ -157,7 +158,7 @@ export function notesOf(board: Board): BoardNote[] {
     const shown = running.get(station) ?? entry
     // The model's name already stands in the core, so its note keeps only the step and whether a subagent ran it.
     const at = station === 'model' ? shown.label.indexOf(' · ') : -1
-    const text = shown.server ?? (at >= 0 ? shown.label.slice(at + 3) : shown.label)
+    const text = shown.server ?? (at >= 0 ? shown.label.slice(at + 3) : (shown.note ?? shown.label))
     notes.push(shown.server === undefined ? { station, text } : { station, text, server: shown.server })
   }
   return notes

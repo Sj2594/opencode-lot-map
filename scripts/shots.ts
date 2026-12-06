@@ -80,7 +80,7 @@ const messages: Message[] = [
       { type: 'tool', id: 't5', name: 'sharp-search_fetch', time: { created: now - 3500, completed: now - 3000 }, state: { status: 'completed', input: { url: 'https://example.com/y' } } },
       { type: 'tool', id: 't6', name: 'chrome-devtools_click', time: { created: now - 3200 }, state: { status: 'running', input: {} } },
       { type: 'tool', id: 't8', name: 'skill', time: { created: now - 3100, completed: now - 2900 }, state: { status: 'completed', input: { id: 'code-review' } } },
-      { type: 'tool', id: 't9', name: 'subagent', time: { created: now - 2800 }, state: { status: 'running', input: { agent: 'general', description: 'explore the repo' } } },
+      { type: 'tool', id: 't9', name: 'subagent', time: { created: now - 2800 }, state: { status: 'running', input: { agent: 'general', description: 'Standards review v0.4.0..v0.5.0' } } },
       { type: 'tool', id: 't7', name: 'execute', time: { created: now - 3000, completed: now - 2500 }, state: { status: 'completed', input: { code: 'const r = await tools["sharp-search"].search({ query: "x" })' } } },
     ],
   },
