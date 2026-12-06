@@ -154,6 +154,14 @@ export function notesOf(board: Board): BoardNote[] {
   }
   const notes: BoardNote[] = []
   for (const [station, entry] of last) {
+    // Several subagents can run at once: name them all, and let the running count carry how many there are.
+    if (station === 'agents') {
+      const names = [...new Set(board.entries.filter(e => e.station === 'agents' && e.status === 'run').flatMap(e => (e.note === undefined ? [] : [e.note])))]
+      if (names.length > 0) {
+        notes.push({ station, text: names.join(', ') })
+        continue
+      }
+    }
     // The MCP server is the name worth carrying; the feed row names the tool too.
     const shown = running.get(station) ?? entry
     // The model's name already stands in the core, so its note keeps only the step and whether a subagent ran it.
