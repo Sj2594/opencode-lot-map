@@ -460,7 +460,7 @@ export function paintBraille(board: Board, now: number, setup: Setup, columns: n
     const outward = label.p.x < cx ? -1 : 1
     const outRoom = outward === -1 ? left : right
     const side = outRoom >= 10 ? outward : (right >= left ? 1 : -1)
-    const room = (side === 1 ? right : left) - 1
+    const room = (side === 1 ? right : left) - 2
     const colour = note?.server === undefined ? (label.tint ?? ink.accent) : ink.mcp
     // Per-character runs, so running agents can be bright and waiting ones dim on the same line.
     const content: { ch: string; color: number }[] = []

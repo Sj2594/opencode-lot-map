@@ -82,7 +82,7 @@ const messages: Message[] = [
       { type: 'tool', id: 't6', name: 'chrome-devtools_click', time: { created: now - 3200 }, state: { status: 'running', input: {} } },
       { type: 'tool', id: 't8', name: 'skill', time: { created: now - 3100, completed: now - 2900 }, state: { status: 'completed', input: { id: 'code-review' } } },
       { type: 'tool', id: 't9', name: 'subagent', time: { created: now - 2800 }, state: { status: 'running', input: { agent: 'general', description: 'Standards review v0.4.0..v0.5.0' } } },
-      { type: 'tool', id: 't10', name: 'subagent', time: { created: now - 2750 }, state: { status: 'streaming', input: { agent: 'explore', description: 'Dependency audit across the tree' } } },
+      { type: 'tool', id: 't10', name: 'subagent', time: { created: now - 2750 }, state: { status: 'queued', input: { agent: 'explore', description: 'Dependency audit across the tree' } } },
       { type: 'tool', id: 't7', name: 'execute', time: { created: now - 3000, completed: now - 2500 }, state: { status: 'completed', input: { code: 'const r = await tools["sharp-search"].search({ query: "x" })' } } },
     ],
   },

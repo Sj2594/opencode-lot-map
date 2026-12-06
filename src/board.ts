@@ -87,8 +87,8 @@ export function boardOf(messages: readonly Message[], setup: Setup): Board {
       const startedAt = when(part.time?.created, createdAt)
       const endedAt = part.time?.completed ?? part.time?.ran
       const status = statusOf(part.state?.status)
-      // A call the model has not started yet: listed, but not lit, until it runs.
-      const waiting = part.state?.status === 'streaming' || part.state?.status === 'pending' || part.state?.status === 'queued'
+      // A call that is queued but not started yet: listed, but not lit, until it runs.
+      const waiting = part.state?.status === 'queued'
       add({
         id: `tool:${message.id}:${part.id ?? partIndex++}`,
         station: seen.station,
@@ -158,7 +158,7 @@ export function notesOf(board: Board): BoardNote[] {
   for (const [station, entry] of last) {
     // Several agents can run at once: list their full tasks, hot while running and dim while waiting.
     if (station === 'agents') {
-      const active = board.entries.filter(e => e.station === 'agents' && e.status === 'run')
+      const active = board.entries.filter(e => e.station === 'agents' && (e.status === 'run' || e.waiting === true))
       const source = active.length > 0 ? active : [entry]
       const parts = source.map(e => ({ text: e.label, hot: e.status === 'run' && e.waiting !== true }))
       if (parts.length > 0) {
