@@ -151,6 +151,7 @@ upstream/        the original lot-map clone, for reference (not committed)
 npm install
 npx tsc --noEmit
 npm run build                     # ./gui-experimental for the desktop app
+npm run watch                     # rebuild ./gui-experimental whenever src changes
 npx tsx scripts/smoke.ts          # offline render
 npx tsx scripts/shots.ts          # rewrite docs/*.png (needs Chrome)
 npx tsx scripts/live.ts <session> # same board over a real session
