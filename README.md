@@ -1,6 +1,7 @@
 # Lot Map for OpenCode
 
-A live braille map of the session's work, drawn in a panel beside the chat. It is a port of
+A live map of the session's work, drawn in a panel beside the chat: braille in the terminal, the
+original's animated SVG in the desktop app. It is a port of
 [alexeyw/lot-map](https://github.com/alexeyw/lot-map) for [OpenCode](https://opencode.ai).
 
 Tool calls, model steps, subagents, skills and shell commands light up their station as they
@@ -32,6 +33,32 @@ Windows. Then, in a session, run:
 
 The map opens in the session panel. Press `f` for full screen; the braille map needs at least
 50 columns, and the panel offers full screen when the terminal can.
+
+## Desktop app
+
+The desktop app loads a different half of a plugin, a prebuilt `./gui-experimental` bundle, and it
+reads plugins from `opencode.json(c)` rather than `cli.json`. Build the bundle, then add the same
+package to `plugins` there (a TUI install keeps its `cli.json` entry too):
+
+```sh
+npm run build --prefix opencode-lot-map
+```
+
+```json
+{
+  "plugins": [
+    { "package": "file:///home/you/code/opencode-lot-map" }
+  ]
+}
+```
+
+The same `options` apply. In a session, open the map from the **+** menu by the side panel tabs,
+from the command palette, or with `/lot-map`. The map is drawn as the original's SVG, with its
+pulses, trails and breathing core animated by the browser, and the same line of now, counts and
+feed rows beneath it.
+
+The GUI API is experimental in OpenCode, so the bundle is built against the installed
+`@opencode/plugin` and may need rebuilding after an app update.
 
 Options can be passed in the object form:
 
@@ -90,10 +117,13 @@ terminal picture support, which OpenCode renders natively instead.
 ```
 src/
   tui.tsx        the OpenCode TUI part: the session panel, the /lot-map command
+  gui.tsx        the OpenCode Desktop part: the same board as the original's SVG in a side panel
   board.ts       derives the board from OpenCode's messages
+  rows.ts        the line of now, the counts and the feed rows under the map
   classify.ts    OpenCode tool name -> station and label
   lib/           the original engine-free modules: drawing, braille, palette, strings
   types.d.ts     the original board types
+vite.config.ts   builds ./gui-experimental with @opencode/plugin/gui/vite
 scripts/
   smoke.ts       offline render of a made-up session
   live.ts        the same board over a real session in OpenCode's store
@@ -107,6 +137,7 @@ upstream/        the original lot-map clone, for reference (not committed)
 ```sh
 npm install
 npx tsc --noEmit
+npm run build                     # ./gui-experimental for the desktop app
 npx tsx scripts/smoke.ts          # offline render
 npx tsx scripts/live.ts <session> # same board over a real session
 npx tsx scripts/preview.ts        # browser preview on :4317

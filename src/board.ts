@@ -11,6 +11,8 @@ export type Message = {
   type: string
   time?: { created?: number }
   model?: { id?: string; providerID?: string }
+  /** What the answer took, as OpenCode reports it: the figures the map reads to fill the core. */
+  tokens?: { input?: number; output?: number; reasoning?: number; cache?: { read?: number; write?: number } }
   finish?: string
   text?: string
   content?: Part[]
@@ -108,6 +110,22 @@ export function boardOf(messages: readonly Message[], setup: Setup): Board {
     ...(model !== undefined ? { model } : {}),
     ...(step > 0 ? { step } : {}),
   }
+}
+
+/**
+ * How full the context window is, 0 to 100, from the newest answer of the main loop: what it read and what it wrote.
+ * Nothing without a window to measure against.
+ */
+export function contextOf(messages: readonly Message[], window: number | undefined): number | undefined {
+  if (window === undefined || window <= 0) return undefined
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]
+    if (message?.type !== 'assistant' || message.agentId !== undefined || message.tokens === undefined) continue
+    const { input, output, cache } = message.tokens
+    const used = (input ?? 0) + (output ?? 0) + (cache?.read ?? 0) + (cache?.write ?? 0)
+    return used > 0 ? Math.min(100, Math.round((used / window) * 100)) : undefined
+  }
+  return undefined
 }
 
 /** Which MCP server is being used: the one running, else the servers seen so far, newest count first. */

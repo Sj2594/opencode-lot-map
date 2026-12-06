@@ -1,12 +1,13 @@
 // Offline smoke test: a made-up session through the same board and drawing the panel uses.
-import { boardOf, mcpNote, mcpSummary } from '../src/board'
+import { boardOf, contextOf, mcpNote, mcpSummary } from '../src/board'
 import type { Message } from '../src/board'
 import { paintBraille, rowsOf } from '../src/lib/braille'
 import { setupFrom } from '../src/lib/setup'
-import { foldRows } from '../src/lib/feed'
+import { feedLines, nowLine, tallyLine } from '../src/rows'
 
 const setup = setupFrom({ coreName: 'OPENCODE' })
 const now = Date.now()
+const tokens = { input: 4200, output: 900, reasoning: 0, cache: { read: 31000, write: 2600 } }
 const messages: Message[] = [
   { id: 'u1', type: 'user', time: { created: now - 9000 }, text: 'read the config' },
   {
@@ -14,6 +15,7 @@ const messages: Message[] = [
     type: 'assistant',
     time: { created: now - 8000 },
     model: { id: 'deepseek-v4.1-flash', providerID: 'opencode-go' },
+    tokens,
     content: [
       { type: 'tool', id: 't1', name: 'read', time: { created: now - 7000, completed: now - 6500 }, state: { status: 'completed', input: { filePath: '/repo/src/config.ts' } } },
       { type: 'tool', id: 't2', name: 'bash', time: { created: now - 6000, completed: now - 5000 }, state: { status: 'completed', input: { command: 'rg TODO src' } } },
@@ -36,11 +38,20 @@ const messages: Message[] = [
 ]
 
 const board = boardOf(messages, setup)
+const percent = contextOf(messages, 200_000)
+const drawn = percent === undefined ? board : { ...board, context: percent }
 const size = { columns: 76, rows: 21 }
-const rows = rowsOf(paintBraille(board, now, setup, size.columns, size.rows, mcpNote(board)))
+const rows = rowsOf(paintBraille(drawn, now, setup, size.columns, size.rows, mcpNote(drawn)))
 console.log(rows.join('\n'))
+console.log('---')
+const nowRow = nowLine(drawn, setup)
+console.log(`${nowRow.what}${' '.repeat(Math.max(1, 76 - nowRow.what.length - nowRow.meter.length))}${nowRow.meter}`)
+console.log(tallyLine(drawn, setup))
+for (const row of feedLines(drawn, setup, 6)) {
+  const left = ` ${row.station} ${row.text}`
+  console.log(`${row.mark}${left}${' '.repeat(Math.max(1, 76 - row.mark.length - left.length - row.took.length))}${row.took}`)
+}
 console.log('---')
 console.log('counts', board.counts)
 console.log('faults', board.faults)
 console.log('mcp', mcpSummary(board))
-for (const row of foldRows(board.entries, 6)) console.log(`${setup.t.stations[row.entry.station]}: ${row.entry.label}`)
