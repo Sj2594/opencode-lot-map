@@ -8,8 +8,8 @@ export type Status = 'run' | 'ok' | 'err' | 'block'
 export type BoardNote = {
   station: StationId
   text: string
-  /** Several running calls on one station: the note takes turns showing them. */
-  cycle?: readonly string[]
+  /** A list of names on one station, each hot while its call runs and dim while it waits. */
+  parts?: readonly { text: string; hot: boolean }[]
   /** The MCP server the call belongs to, when it is known: the note is drawn in the MCP colour. */
   server?: string
 }
@@ -30,8 +30,8 @@ export type Entry = {
   task?: string
   /** The MCP server the call belongs to, when it is known. */
   server?: string
-  /** What the map writes beside the station when the label is too long for it: the subagent's own name, not its task. */
-  note?: string
+  /** A call that is queued but not started yet: listed, but not lit, on the map. */
+  waiting?: boolean
   /** A moment the map marks: the model changed, or the answer is ready. */
   mark?: 'switch' | 'done'
   /** With `contextCost`: about how many tokens the context grew by with this call's answer. A number, never content. */

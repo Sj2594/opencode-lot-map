@@ -10,7 +10,7 @@ const YOU_TOOLS = new Set(['todowrite', 'todoread', 'question', 'askuserquestion
 const AGENT_TOOLS = new Set(['task', 'subagent', 'agent', 'workflow'])
 
 /** An OpenCode tool name, which may be namespaced as `server_tool` for MCP and Code Mode. */
-export type ClassifiedTool = Classified & { server?: string; note?: string }
+export type ClassifiedTool = Classified & { server?: string }
 
 export function classifyTool(name: string, input: Record<string, unknown>, setup: Setup): ClassifiedTool {
   const tool = name.toLowerCase()
@@ -28,11 +28,7 @@ export function classifyTool(name: string, input: Record<string, unknown>, setup
   if (tool === 'websearch' || tool === 'web_search' || tool === 'search') return { station: 'web', label: t.webSearch }
   if (tool === 'skill' || tool === 'toolsearch') return { station: 'skills', label: str(input.skill) || str(input.name) || str(input.id) || str(input.query) || t.skill }
   if (YOU_TOOLS.has(tool)) return { station: 'you', label: tool === 'question' || tool === 'askuserquestion' ? t.questionForYou : tool }
-  if (AGENT_TOOLS.has(tool)) {
-    // The feed row carries the task; the map's note carries the agent's own short name, which never needs cutting.
-    const note = str(input.agent) || str(input.subagent) || str(input.subagent_type) || str(input.name)
-    return { station: 'agents', label: str(input.description) || t.subagent, ...(note !== '' ? { note } : {}) }
-  }
+  if (AGENT_TOOLS.has(tool)) return { station: 'agents', label: str(input.description) || t.subagent }
   if (tool === 'execute' || tool === 'codemode') {
     // Code Mode hides the MCP call inside one `execute`: read the server names out of the code, never its content.
     const servers = serversInCode(str(input.code) || str(input.source))

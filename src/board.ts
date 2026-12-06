@@ -87,6 +87,8 @@ export function boardOf(messages: readonly Message[], setup: Setup): Board {
       const startedAt = when(part.time?.created, createdAt)
       const endedAt = part.time?.completed ?? part.time?.ran
       const status = statusOf(part.state?.status)
+      // A call the model has not started yet: listed, but not lit, until it runs.
+      const waiting = part.state?.status === 'streaming' || part.state?.status === 'pending' || part.state?.status === 'queued'
       add({
         id: `tool:${message.id}:${part.id ?? partIndex++}`,
         station: seen.station,
@@ -97,7 +99,7 @@ export function boardOf(messages: readonly Message[], setup: Setup): Board {
         status,
         ...(agentId !== undefined ? { agentId } : {}),
         ...(seen.server !== undefined ? { server: seen.server } : {}),
-        ...(seen.note !== undefined ? { note: seen.note } : {}),
+        ...(waiting ? { waiting: true } : {}),
       })
     }
   }
@@ -154,18 +156,13 @@ export function notesOf(board: Board): BoardNote[] {
   }
   const notes: BoardNote[] = []
   for (const [station, entry] of last) {
-    // Several subagents can run at once: the note takes turns with their short name and their full task. With none
-    // running, the last one seen does the same.
+    // Several agents can run at once: list their full tasks, hot while running and dim while waiting.
     if (station === 'agents') {
       const active = board.entries.filter(e => e.station === 'agents' && e.status === 'run')
       const source = active.length > 0 ? active : [entry]
-      const frames = [
-        ...new Set(
-          source.flatMap(e => (e.note === undefined || e.note === e.label ? [e.label] : [e.note, e.label])),
-        ),
-      ]
-      if (frames.length > 0) {
-        notes.push(frames.length > 1 ? { station, text: frames[0]!, cycle: frames } : { station, text: frames[0]! })
+      const parts = source.map(e => ({ text: e.label, hot: e.status === 'run' && e.waiting !== true }))
+      if (parts.length > 0) {
+        notes.push({ station, text: parts.map(part => part.text).join(', '), parts })
         continue
       }
     }
@@ -173,7 +170,7 @@ export function notesOf(board: Board): BoardNote[] {
     const shown = running.get(station) ?? entry
     // The model's name already stands in the core, so its note keeps only the step and whether a subagent ran it.
     const at = station === 'model' ? shown.label.indexOf(' · ') : -1
-    const text = shown.server ?? (at >= 0 ? shown.label.slice(at + 3) : (shown.note ?? shown.label))
+    const text = shown.server ?? (at >= 0 ? shown.label.slice(at + 3) : shown.label)
     notes.push(shown.server === undefined ? { station, text } : { station, text, server: shown.server })
   }
   return notes

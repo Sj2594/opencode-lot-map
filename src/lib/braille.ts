@@ -447,8 +447,6 @@ export function paintBraille(board: Board, now: number, setup: Setup, columns: n
   })
   for (const label of labels) {
     const note = notes.find(n => n.station === label.p.id)
-    // Several running calls take turns, one a second, so the line never has to list them all.
-    const wanted = note?.cycle !== undefined && note.cycle.length > 1 ? note.cycle[Math.floor(now / 1000) % note.cycle.length]! : (note?.text ?? '')
     // The note takes the side with room, outward first, and stops before the next name or node on its row.
     let left = label.column
     let right = columns - (label.column + label.base)
@@ -463,15 +461,38 @@ export function paintBraille(board: Board, now: number, setup: Setup, columns: n
     const outRoom = outward === -1 ? left : right
     const side = outRoom >= 10 ? outward : (right >= left ? 1 : -1)
     const room = (side === 1 ? right : left) - 1
-    const most = wanted === '' ? 0 : room - 3
-    const text = most < 1 ? '' : wanted.length > most ? `${wanted.slice(0, Math.max(0, most - 1))}…` : wanted
     const colour = note?.server === undefined ? (label.tint ?? ink.accent) : ink.mcp
+    // Per-character runs, so running agents can be bright and waiting ones dim on the same line.
+    const content: { ch: string; color: number }[] = []
+    const put = (text: string, color: number): void => {
+      for (const ch of text) content.push({ ch, color })
+    }
+    if (note?.parts !== undefined) {
+      note.parts.forEach((part, i) => {
+        if (i > 0) put(', ', ink.faint)
+        put(part.text, part.hot ? ink.agent : ink.faint)
+      })
+    } else if (note !== undefined) {
+      put(note.text, colour)
+    }
     write(c, label.column, label.row, label.name, label.st.isAlarm ? ink.red : (label.tint ?? (label.st.isLit ? ink.text : label.st.count > 0 ? ink.label : ink.faint)))
     write(c, label.column + label.name.length, label.row, label.many, ink.hot)
     write(c, label.column + label.name.length + label.many.length, label.row, label.wrong, ink.red)
-    if (text !== '') {
-      if (side === 1) write(c, label.column + label.base, label.row, ` · ${text}`, colour)
-      else write(c, label.column - text.length - 3, label.row, `${text} · `, colour)
+    if (content.length > 0 && room >= 4) {
+      const chars = side === 1
+        ? [{ ch: ' ', color: ink.faint }, { ch: '·', color: ink.faint }, { ch: ' ', color: ink.faint }, ...content]
+        : [...content, { ch: ' ', color: ink.faint }, { ch: '·', color: ink.faint }, { ch: ' ', color: ink.faint }]
+      if (chars.length > room) {
+        chars.length = Math.max(0, room - 1)
+        chars.push({ ch: '…', color: ink.faint })
+      }
+      const start = side === 1 ? label.column + label.base : label.column - chars.length
+      for (let i = 0; i < chars.length;) {
+        let j = i + 1
+        while (j < chars.length && chars[j]!.color === chars[i]!.color) j++
+        write(c, start + i, label.row, chars.slice(i, j).map(ch => ch.ch).join(''), chars[i]!.color)
+        i = j
+      }
     }
   }
 

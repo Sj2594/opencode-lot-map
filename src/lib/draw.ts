@@ -251,7 +251,6 @@ function station(s: (typeof STATIONS)[number], i: number, { entries, board, now,
     // The name of the call at work, or the last one seen, sits after the counts, as it does on the braille map.
     const note = notes.find(n => n.station === s.id)
     const noteInk = note?.server === undefined ? (tint ?? c.dim) : c.mcp
-    const names = note?.cycle !== undefined && note.cycle.length > 1 ? note.cycle : undefined
     // Keep the note clear of the core: a side station on its rows writes into the band left or right of it.
     const noteY = p.y + NODE + 28
     const nearCore = noteY > CY - CORE - 10 && noteY < CY + CORE + 10
@@ -270,37 +269,65 @@ function station(s: (typeof STATIONS)[number], i: number, { entries, board, now,
     }
     const max = Math.max(0, Math.floor(room / 5.7))
     const head = `${figures}${cost}`.replace(/<[^>]*>/g, '')
-    // A name too long for the line wraps once, below it, when the map has room for a second line.
-    const wrap = (name: string): { first: string; second: string | undefined } => {
-      const first = max - head.length - 3
-      if (first < 1) return { first: '', second: undefined }
-      if (name.length <= first) return { first: name, second: undefined }
-      const cut = name.slice(0, first)
-      const at = cut.lastIndexOf(' ')
-      const one = at > 2 ? cut.slice(0, at) : cut
-      const rest = name.slice(one.length).trimStart()
-      if (rest === '') return { first: one, second: undefined }
-      if (noteY + 12 >= H) return { first: `${one.slice(0, Math.max(0, one.length - 1))}…`, second: undefined }
-      const second = rest.length > max ? `${rest.slice(0, Math.max(0, max - 1))}…` : rest
-      return { first: one, second }
-    }
-    const line = (name: string | undefined, motion = ''): string => {
-      const wrapped = name === undefined ? { first: '', second: undefined } : wrap(name)
-      const first = wrapped.first === '' ? '' : `<tspan fill="${noteInk}">${escapeXml(` · ${wrapped.first}`)}</tspan>`
-      const second = wrapped.second === undefined ? '' : `<tspan x="${n1(centre)}" dy="10.5" fill="${noteInk}">${escapeXml(wrapped.second)}</tspan>`
-      return `<text x="${n1(centre)}" y="${n1(noteY)}" text-anchor="middle" ${FONT} font-size="9.5" ${rim} fill="${c.dim}">${figures}${cost}${first}${second}${motion}</text>`
-    }
-    if (names === undefined) {
-      over += line(note?.text)
-    } else {
-      // Several running calls take turns, one a second, as on the braille map. The phase follows the wall clock, so a
-      // redraw does not jump back to the first name.
-      const period = names.length
-      const phase = Math.floor(now / 1000) % period
-      names.forEach((name, i) => {
-        const start = ((phase - i) % period + period) % period
-        over += line(name, `<animate attributeName="opacity" values="1;0" keyTimes="0;${1 / period}" calcMode="discrete" dur="${period}s" begin="${start === 0 ? '0s' : `-${start}s`}" repeatCount="indefinite"/>`)
+    const line = (detail: string, y: number, withHead = false): string => `<text x="${n1(centre)}" y="${n1(y)}" text-anchor="middle" ${FONT} font-size="9.5" ${rim} fill="${c.dim}">${withHead ? `${figures}${cost}` : ''}${detail}</text>`
+    if (note?.parts !== undefined) {
+      // Several agents: the count, then every task in a list, hot while it runs and dim while it waits.
+      type Token = { text: string; color: string; space: boolean }
+      const tokens: Token[] = []
+      note.parts.forEach((part, pi) => {
+        part.text.split(/\s+/).filter(Boolean).forEach((word, wi) => {
+          if (pi > 0 && wi === 0) tokens.push({ text: ',', color: c.dim, space: false })
+          const pieces = word.length > max ? (word.match(new RegExp(`.{1,${Math.max(1, max - 1)}}`, 'g')) ?? [word]) : [word]
+          pieces.forEach((piece, k) => tokens.push({ text: piece, color: part.hot ? c.agent : c.dim, space: k === 0 ? tokens.length > 0 : false }))
+        })
       })
+      const lines: Token[][] = []
+      let row: Token[] = []
+      let used = head.length + 3
+      for (const token of tokens) {
+        const add = (token.space ? 1 : 0) + token.text.length
+        if (row.length > 0 && used + add > max && token.text !== ',') {
+          lines.push(row)
+          row = []
+          used = 0
+          token.space = false
+        }
+        row.push(token)
+        used += add
+      }
+      if (row.length > 0) lines.push(row)
+      if (lines.length > 3) {
+        lines.length = 3
+        lines[2]!.push({ text: '…', color: c.dim, space: false })
+      }
+      lines.forEach((tokens, i) => {
+        let spans = ''
+        tokens.forEach((token, k) => {
+          if (token.space && k > 0) spans += ' '
+          spans += `<tspan fill="${token.color}">${escapeXml(token.text)}</tspan>`
+        })
+        const prefix = i === 0 ? `<tspan fill="${c.dim}"> · </tspan>` : ''
+        over += line(`${prefix}${spans}`, noteY + i * 10.5, i === 0)
+      })
+    } else {
+      // One call: wrap its task onto a second line when the map has room, and cut only when it has none.
+      const wrap = (name: string): { first: string; second: string | undefined } => {
+        const first = max - head.length - 3
+        if (first < 1) return { first: '', second: undefined }
+        if (name.length <= first) return { first: name, second: undefined }
+        const cut = name.slice(0, first)
+        const at = cut.lastIndexOf(' ')
+        const one = at > 2 ? cut.slice(0, at) : cut
+        const rest = name.slice(one.length).trimStart()
+        if (rest === '') return { first: one, second: undefined }
+        if (noteY + 12 >= H) return { first: `${one.slice(0, Math.max(0, one.length - 1))}…`, second: undefined }
+        const second = rest.length > max ? `${rest.slice(0, Math.max(0, max - 1))}…` : rest
+        return { first: one, second }
+      }
+      const wrapped = note === undefined ? { first: '', second: undefined } : wrap(note.text)
+      const first = wrapped.first === '' ? '' : `<tspan fill="${noteInk}">${escapeXml(` · ${wrapped.first}`)}</tspan>`
+      over += line(first, noteY, true)
+      if (wrapped.second !== undefined) over += line(`<tspan fill="${noteInk}">${escapeXml(wrapped.second)}</tspan>`, noteY + 10.5)
     }
   }
 
