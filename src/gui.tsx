@@ -5,6 +5,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'so
 
 import { boardOf, contextOf, notesOf } from './board'
 import type { Message } from './board'
+import type { AgentRun } from './types'
 import { drawMap } from './lib/draw'
 import { setupFrom } from './lib/setup'
 import type { Setup } from './lib/setup'
@@ -84,6 +85,19 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
     return out
   })
 
+  // Child sessions still at work: one running, or one created but not started yet.
+  const agents = createMemo(() => {
+    revision()
+    const out: AgentRun[] = []
+    for (const id of data().session.family(root())) {
+      if (id === root()) continue
+      const running = data().session.status(id) === 'running'
+      if (!running && (data().session.message.list(id) ?? []).length > 0) continue
+      out.push({ id, label: data().session.get(id)?.title ?? id, running })
+    }
+    return out
+  })
+
   // Load history the first time the panel opens; live changes arrive as events.
   createEffect(() => {
     for (const id of sessions()) void data().session.message.sync(id).catch(() => undefined)
@@ -111,7 +125,7 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
     const percent = contextOf(messages(), window())
     return percent === undefined ? drawn : { ...drawn, context: percent }
   })
-  const notes = createMemo(() => notesOf(board()))
+  const notes = createMemo(() => notesOf(board(), agents()))
   const nowRow = createMemo(() => nowLine(board(), props.setup))
   const tally = createMemo(() => tallyLine(board(), props.setup))
   const feed = createMemo(() => feedLines(board(), props.setup, FEED_ROWS))

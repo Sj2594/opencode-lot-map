@@ -14,6 +14,13 @@ export type BoardNote = {
   server?: string
 }
 
+/** A child session at work: its task, and whether it has started. */
+export type AgentRun = {
+  id: string
+  label: string
+  running: boolean
+}
+
 /** One action on the map. Labels carry names and record numbers, never the text of a memory. */
 export type Entry = {
   id: string

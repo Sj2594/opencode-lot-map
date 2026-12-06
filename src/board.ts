@@ -1,6 +1,6 @@
 // The board, derived from OpenCode's messages: what the map draws and the rows under it.
 // Nothing here writes state; the message store is the source of truth.
-import type { Board, BoardNote, Entry, StationId } from './types'
+import type { AgentRun, Board, BoardNote, Entry, StationId } from './types'
 import { classifyTool } from './classify'
 import type { Setup } from './lib/setup'
 import { shortModel } from './lib/label'
@@ -147,7 +147,7 @@ export function mcpSummary(board: Board): string {
 }
 
 /** What each station writes beside its count: the name of its running call, else the last one seen. */
-export function notesOf(board: Board): BoardNote[] {
+export function notesOf(board: Board, agents: readonly AgentRun[] = []): BoardNote[] {
   const running = new Map<StationId, Entry>()
   const last = new Map<StationId, Entry>()
   for (const entry of board.entries) {
@@ -156,6 +156,12 @@ export function notesOf(board: Board): BoardNote[] {
   }
   const notes: BoardNote[] = []
   for (const [station, entry] of last) {
+    // The child sessions at work, each named by its task: running ones hot, waiting ones dim.
+    if (station === 'agents' && agents.length > 0) {
+      const parts = agents.map(a => ({ text: a.label, hot: a.running }))
+      notes.push({ station, text: parts.map(part => part.text).join(', '), parts })
+      continue
+    }
     // Several agents can run at once: list their full tasks, hot while running and dim while waiting.
     if (station === 'agents') {
       const active = board.entries.filter(e => e.station === 'agents' && (e.status === 'run' || e.waiting === true))

@@ -6,6 +6,7 @@ import { ErrorBoundary, For, Show, createEffect, createMemo, createSignal, onCle
 
 import { boardOf, contextOf, notesOf } from './board'
 import type { Message } from './board'
+import type { AgentRun } from './types'
 import { brailleSize, paintBraille, runsOf } from './lib/braille'
 import { setupFrom } from './lib/setup'
 import type { Setup } from './lib/setup'
@@ -52,6 +53,19 @@ function MapPanel(props: { panel: PanelInput; setup: Setup }) {
     return out
   })
 
+  // Child sessions still at work: one running, or one created but not started yet.
+  const agents = createMemo(() => {
+    revision()
+    const out: AgentRun[] = []
+    for (const id of context.data.session.family(sessionID())) {
+      if (id === sessionID()) continue
+      const running = context.data.session.status(id) === 'running'
+      if (!running && (context.data.session.message.list(id) ?? []).length > 0) continue
+      out.push({ id, label: context.data.session.get(id)?.title ?? id, running })
+    }
+    return out
+  })
+
   // Load history the first time the panel opens; live changes arrive as events.
   createEffect(() => {
     for (const id of sessions()) void context.data.session.message.sync(id).catch(() => undefined)
@@ -83,7 +97,7 @@ function MapPanel(props: { panel: PanelInput; setup: Setup }) {
     const percent = contextOf(messages(), window())
     return percent === undefined ? drawn : { ...drawn, context: percent }
   })
-  const notes = createMemo(() => notesOf(board()))
+  const notes = createMemo(() => notesOf(board(), agents()))
   const size = createMemo(() => brailleSize(Math.max(20, (props.panel.width || 0) - 2), PANEL_ROWS))
   const lines = createMemo(() => {
     const cells = size()
