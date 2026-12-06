@@ -8,17 +8,23 @@ happen. Everything runs on your machine; the map is derived from the session's o
 
 ## Install
 
-Add the package to your CLI-only plugins in `~/.config/opencode/cli.json`:
+Clone the repo, then add it to your CLI-only plugins in `~/.config/opencode/cli.json`:
+
+```sh
+git clone https://github.com/Sj2594/opencode-lot-map
+npm install --prefix opencode-lot-map
+```
 
 ```json
 {
   "plugins": [
-    "file:///D:/Projects/lot-map-opencode"
+    "file:///home/you/code/opencode-lot-map"
   ]
 }
 ```
 
-Then, in a session, run:
+The path is the clone's absolute path, in the form `file:///C:/code/opencode-lot-map` on
+Windows. Then, in a session, run:
 
 ```
 /lot-map
@@ -33,7 +39,7 @@ Options can be passed in the object form:
 {
   "plugins": [
     {
-      "package": "file:///D:/Projects/lot-map-opencode",
+      "package": "file:///home/you/code/opencode-lot-map",
       "options": {
         "language": "en",
         "coreName": "OPENCODE",
@@ -71,8 +77,10 @@ names out of the code (`tools["sharp-search"]`) without keeping the code.
 The options are the original mod's, read from the plugin entry's `options`:
 
 `language`, `coreName`, `memoryServers`, `memoryCommands`, `memorySubcommands`, `memoryPaths`,
-`memoryLabels`, `serverStations`, `commandStations`, `theme`, `background`, `layout`,
-`motion`, `textSize`, `logRows`, `terminalView`, `cellShape`.
+`memoryLabels`, `serverStations`, `commandStations`, `theme`, `background`, `paneBackground`,
+`colors`, `layout`, `motion`, `textSize`, `logRows`, `terminalView`, `cellShape`, `openAtStart`,
+`keepClosed`, `subagentNames`, `contextCost`, `contextWindow`, `hookRecords`, `hookReasons`,
+`guardedHooks`.
 
 `terminalView` is always `braille` here; the other views belong to the original mod's
 terminal picture support, which OpenCode renders natively instead.
@@ -88,7 +96,10 @@ src/
   types.d.ts     the original board types
 scripts/
   smoke.ts       offline render of a made-up session
-upstream/        the original lot-map clone, for reference
+  live.ts        the same board over a real session in OpenCode's store
+  preview.ts     a browser preview server
+  render-test.tsx checks the terminal surface the panel draws on
+upstream/        the original lot-map clone, for reference (not committed)
 ```
 
 ## Develop
@@ -96,7 +107,9 @@ upstream/        the original lot-map clone, for reference
 ```sh
 npm install
 npx tsc --noEmit
-npx tsx scripts/smoke.ts
+npx tsx scripts/smoke.ts          # offline render
+npx tsx scripts/live.ts <session> # same board over a real session
+npx tsx scripts/preview.ts        # browser preview on :4317
 ```
 
 ## License
