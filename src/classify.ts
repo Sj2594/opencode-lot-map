@@ -7,7 +7,7 @@ import type { Setup } from './lib/setup'
 
 const FILE_TOOLS = new Set(['read', 'write', 'edit', 'patch', 'multiedit', 'notebookedit', 'list', 'grep', 'glob', 'ls', 'lsp', 'ast_grep', 'ast-grep'])
 const YOU_TOOLS = new Set(['todowrite', 'todoread', 'question', 'askuserquestion', 'sendusermessage'])
-const AGENT_TOOLS = new Set(['task', 'agent', 'workflow'])
+const AGENT_TOOLS = new Set(['task', 'subagent', 'agent', 'workflow'])
 
 /** An OpenCode tool name, which may be namespaced as `server_tool` for MCP and Code Mode. */
 export type ClassifiedTool = Classified & { server?: string }
@@ -17,8 +17,10 @@ export function classifyTool(name: string, input: Record<string, unknown>, setup
   const { t } = setup
 
   if (FILE_TOOLS.has(tool)) {
-    const path = str(input.filePath) || str(input.file_path) || str(input.path) || str(input.pattern)
-    if (tool === 'grep' || tool === 'glob' || tool === 'list' || tool === 'ls') return { station: 'files', label: tool }
+    const path = str(input.filePath) || str(input.file_path) || str(input.path)
+    if (tool === 'grep') return { station: 'files', label: lastTwo(path) || tool }
+    if (tool === 'glob') return { station: 'files', label: lastTwo(path) || str(input.pattern) || tool }
+    if (tool === 'list' || tool === 'ls') return { station: 'files', label: lastTwo(path) || tool }
     return { station: path !== '' && isMemory(path, setup) ? 'memory' : 'files', label: lastTwo(path) || tool }
   }
   if (tool === 'bash' || tool === 'shell') return classifyShell(str(input.command), str(input.description), setup)
