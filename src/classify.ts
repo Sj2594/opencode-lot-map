@@ -66,7 +66,12 @@ function mcpOf(name: string, setup: Setup): { server: string; tool: string } | u
 }
 
 function isMemory(path: string, setup: Setup): boolean {
-  return setup.memoryPaths.some(part => path.includes(part))
+  // The path comes with Windows separators or Unix ones, and a memory path may be written either way.
+  const shown = path.replaceAll('\\', '/')
+  return setup.memoryPaths.some(part => {
+    const want = part.replaceAll('\\', '/')
+    return want !== '' && shown.includes(want)
+  })
 }
 
 /** The MCP servers a Code Mode snippet names: `tools["sharp-search"]`, `tools['x']`, `tools.x`. */
