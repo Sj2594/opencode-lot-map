@@ -102,7 +102,8 @@ The rows under the map fold finished calls that follow one another on the same s
 
 **What is at work.** Each station writes the name of its running call beside its count — `Files 2 · config.ts`,
 `Skills 3 · frontend-design`, `Network 4 x2 · sharp-search` — or the last one seen. Several subagents running
-at once take turns in the note, one a second: `Agents 2 x2 · general`, then `… · explore`. Model, Memory,
+at once take turns in the note, one a second: `Agents 2 x2 · general`, then its full task
+(`Standards review v0.4.0..v0.5.0`, wrapped to a second line when needed), then the next agent. Model, Memory,
 Files, Agents and Skills use their own colours, and an MCP call is green. The feed row names the MCP tool too
 (`sharp-search: code`). Code Mode hides the call inside its `execute` tool, so the map reads the server names
 out of the code (`tools["sharp-search"]`) without keeping the code.
