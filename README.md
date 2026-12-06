@@ -96,17 +96,18 @@ Options can be passed in the object form:
 | Browser | browser tools |
 | Agents | `task` and other subagent tools; a subagent's own calls start from here |
 | Skills | `skill` and tool search |
-| Memory | the server and command names you list in the options |
+| Memory | the server and command names you list in the options, and reads and writes under `memoryPaths` |
 
 The rows under the map fold finished calls that follow one another on the same station.
 
 **What is at work.** Each station writes the name of its running call beside its count — `Files 2 · config.ts`,
 `Skills 3 · frontend-design`, `Network 4 x2 · sharp-search` — or the last one seen. Several agents at once are
 listed by their full task — `Agents 2 x2 · Standards review v0.4.0..v0.5.0, Dependency audit across the
-tree` — running ones bright and any waiting one dim; when none is running, the last one seen is listed.
-Model, Memory, Files, Agents and Skills use their own colours, and an MCP call is green. The feed row names
-the MCP tool too (`sharp-search: code`). Code Mode hides the call inside its `execute` tool, so the map reads
-the server names out of the code (`tools["sharp-search"]`) without keeping the code.
+tree` — running ones bright and any waiting one dim; when none is running, the last one seen is listed. The
+list wraps up to three lines on the desktop map and stays on one line in braille, cut with `…`. Model, Memory,
+Files, Agents and Skills use their own colours, and an MCP call is green. The feed row names the MCP tool too
+(`sharp-search: code`). Code Mode hides the call inside its `execute` tool, so the map reads the server names
+out of the code (`tools["sharp-search"]`) without keeping the code.
 
 ## Options
 
