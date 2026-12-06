@@ -24,7 +24,7 @@ export function classifyTool(name: string, input: Record<string, unknown>, setup
   if (tool === 'bash' || tool === 'shell') return classifyShell(str(input.command), str(input.description), setup)
   if (tool === 'webfetch' || tool === 'web_fetch' || tool === 'fetch') return { station: 'web', label: hostOf(str(input.url)) }
   if (tool === 'websearch' || tool === 'web_search' || tool === 'search') return { station: 'web', label: t.webSearch }
-  if (tool === 'skill' || tool === 'toolsearch') return { station: 'skills', label: str(input.skill) || str(input.name) || t.skill }
+  if (tool === 'skill' || tool === 'toolsearch') return { station: 'skills', label: str(input.skill) || str(input.name) || str(input.id) || str(input.query) || t.skill }
   if (YOU_TOOLS.has(tool)) return { station: 'you', label: tool === 'question' || tool === 'askuserquestion' ? t.questionForYou : tool }
   if (AGENT_TOOLS.has(tool)) return { station: 'agents', label: str(input.description) || t.subagent }
   if (tool === 'execute' || tool === 'codemode') {
