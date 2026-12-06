@@ -117,7 +117,7 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
   const feed = createMemo(() => feedLines(board(), props.setup, FEED_ROWS))
 
   // The drawing, remade when the board changes; the browser plays its animations from there.
-  const svg = createMemo(() => drawMap(board(), Date.now(), props.setup))
+  const svg = createMemo(() => drawMap(board(), Date.now(), props.setup, note()))
 
   let host: HTMLDivElement | undefined
   createEffect(() => {
@@ -147,7 +147,6 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
           )}
         </For>
       </Show>
-      <Show when={note()}>{(shown) => <div class="muted">{`${shown().station} · ${shown().text}`}</div>}</Show>
     </div>
   )
 }

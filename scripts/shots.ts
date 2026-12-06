@@ -101,7 +101,7 @@ const drawn = percent === undefined ? board : { ...board, context: percent }
 
 // --- the desktop map ---------------------------------------------------------------------------
 const svg = join(scratch, 'lot-map.svg')
-writeFileSync(svg, drawMap(drawn, now, setup))
+writeFileSync(svg, drawMap(drawn, now, setup, mcpNote(drawn)))
 shoot(svg, join(docs, 'lot-map.png'), 920, 860)
 
 // --- the braille panel -------------------------------------------------------------------------

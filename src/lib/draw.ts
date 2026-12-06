@@ -173,9 +173,14 @@ type Scene = {
   shift: number
   /** The context each station's calls added, with `contextCost` on: the count line says it too. */
   spent: Board['spent'] | undefined
+  /** Which MCP server was used last or is running, written beside its station's count. */
+  note: MapNote | undefined
 }
 
-function station(s: (typeof STATIONS)[number], i: number, { entries, board, now, c, names, isStill, shift, spent }: Scene): { under: string; over: string } {
+/** The server to write beside a station: the one at work now, else the one last seen. */
+export type MapNote = { station: StationId; text: string }
+
+function station(s: (typeof STATIONS)[number], i: number, { entries, board, now, c, names, isStill, shift, spent, note }: Scene): { under: string; over: string } {
   const p = place(i, shift)
   const x = n1(p.x)
   const y = n1(p.y)
@@ -243,7 +248,10 @@ function station(s: (typeof STATIONS)[number], i: number, { entries, board, now,
     // With `contextCost`, after the counts, about how much the station's calls added to the context: in the counts' own colour.
     const tokens = spent?.[s.id] ?? 0
     const cost = tokens > 0 ? ` · ${formatTokens(tokens)}` : ''
-    over += `<text x="${x}" y="${n1(p.y + NODE + 28)}" text-anchor="middle" ${FONT} font-size="9.5" ${rim} fill="${c.dim}">${figures}${cost}</text>`
+    // The MCP server at work sits after the counts, as it does on the braille map.
+    const server = note?.station === s.id ? (note.text.length > 22 ? `${note.text.slice(0, 21)}…` : note.text) : ''
+    const detail = server === '' ? '' : `<tspan fill="${c.accent}">${escapeXml(` · ${server}`)}</tspan>`
+    over += `<text x="${x}" y="${n1(p.y + NODE + 28)}" text-anchor="middle" ${FONT} font-size="9.5" ${rim} fill="${c.dim}">${figures}${cost}${detail}</text>`
   }
 
   // Top right: how many run at once. Top left: what went wrong since the last message, until the next one.
@@ -264,7 +272,7 @@ function station(s: (typeof STATIONS)[number], i: number, { entries, board, now,
 
 
 /** The board as one SVG. With `contextCost` on, each station's count line also says how much of the context its calls added. */
-export function drawMap(board: Board, now: number, setup: Setup): string {
+export function drawMap(board: Board, now: number, setup: Setup, note?: MapNote): string {
   const c: Palette = { ...(setup.theme === 'light' ? LIGHT : DARK), ...setup.colors }
   // How many places the ring is turned. The stations keep their order, so the far side of the person is always the network.
   const shift = setup.layout === 'you-bottom' ? STATIONS.length / 2 : 0
@@ -301,7 +309,7 @@ export function drawMap(board: Board, now: number, setup: Setup): string {
     if (worn > 0) body += `${line} stroke="${s.id === 'memory' ? c.mem : c.accent}" opacity="${n1(worn * 0.55)}"/>`
   })
 
-  const scene: Scene = { entries: recent, board, now, c, names: setup.t.stations, isStill, shift, spent: setup.contextCost ? board.spent : undefined }
+  const scene: Scene = { entries: recent, board, now, c, names: setup.t.stations, isStill, shift, spent: setup.contextCost ? board.spent : undefined, note }
   const drawn = STATIONS.map((s, i) => station(s, i, scene))
   body += drawn.map(d => d.under).join('')
   // The route is where the work went last: a call left running long ago adds no leg to it.

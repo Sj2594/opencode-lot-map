@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { boardOf, mcpSummary } from '../src/board'
+import { boardOf, mcpNote, mcpSummary } from '../src/board'
 import type { Message } from '../src/board'
 import { drawMap } from '../src/lib/draw'
 import { foldRows } from '../src/lib/feed'
@@ -41,7 +41,7 @@ function state(id: string): { svg: string; feed: string[] } {
   })
   const board = boardOf(messages, setup)
   const feed = foldRows(board.entries, 12).map(row => `${setup.t.stations[row.entry.station]}: ${row.entry.label}${row.times > 1 ? ` +${row.times - 1}` : ''}`)
-  return { svg: drawMap(board, Date.now(), setup), feed: [`MCP: ${mcpSummary(board)}`, ...feed] }
+  return { svg: drawMap(board, Date.now(), setup, mcpNote(board)), feed: [`MCP: ${mcpSummary(board)}`, ...feed] }
 }
 
 const page = `<!doctype html>
