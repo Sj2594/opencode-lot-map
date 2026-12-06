@@ -250,10 +250,24 @@ function station(s: (typeof STATIONS)[number], i: number, { entries, board, now,
     const cost = tokens > 0 ? ` · ${formatTokens(tokens)}` : ''
     // The name of the call at work, or the last one seen, sits after the counts, as it does on the braille map.
     const note = notes.find(n => n.station === s.id)
-    const text = note === undefined ? '' : note.text.length > 22 ? `${note.text.slice(0, 21)}…` : note.text
     const noteInk = note?.server === undefined ? (tint ?? c.dim) : c.mcp
-    const detail = text === '' ? '' : `<tspan fill="${noteInk}">${escapeXml(` · ${text}`)}</tspan>`
-    over += `<text x="${x}" y="${n1(p.y + NODE + 28)}" text-anchor="middle" ${FONT} font-size="9.5" ${rim} fill="${c.dim}">${figures}${cost}${detail}</text>`
+    const cut = (value: string): string => (value.length > 22 ? `${value.slice(0, 21)}…` : value)
+    const names = note?.cycle !== undefined && note.cycle.length > 1 ? note.cycle : undefined
+    const line = (detail: string, motion = ''): string => `<text x="${x}" y="${n1(p.y + NODE + 28)}" text-anchor="middle" ${FONT} font-size="9.5" ${rim} fill="${c.dim}">${figures}${cost}${detail}${motion}</text>`
+    if (names === undefined) {
+      const text = note === undefined ? '' : cut(note.text)
+      over += line(text === '' ? '' : `<tspan fill="${noteInk}">${escapeXml(` · ${text}`)}</tspan>`)
+    } else {
+      // Several running calls take turns, one a second, as on the braille map. The phase follows the wall clock, so a
+      // redraw does not jump back to the first name.
+      const period = names.length
+      const phase = Math.floor(now / 1000) % period
+      names.forEach((name, i) => {
+        const detail = `<tspan fill="${noteInk}">${escapeXml(` · ${cut(name)}`)}</tspan>`
+        const start = ((phase - i) % period + period) % period
+        over += line(detail, `<animate attributeName="opacity" values="1;0" keyTimes="0;${1 / period}" calcMode="discrete" dur="${period}s" begin="${start === 0 ? '0s' : `-${start}s`}" repeatCount="indefinite"/>`)
+      })
+    }
   }
 
   // Top right: how many run at once. Top left: what went wrong since the last message, until the next one.

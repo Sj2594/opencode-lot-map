@@ -30,7 +30,7 @@ export function classifyTool(name: string, input: Record<string, unknown>, setup
   if (YOU_TOOLS.has(tool)) return { station: 'you', label: tool === 'question' || tool === 'askuserquestion' ? t.questionForYou : tool }
   if (AGENT_TOOLS.has(tool)) {
     // The feed row carries the task; the map's note carries the agent's own short name, which never needs cutting.
-    const note = str(input.agent) || str(input.subagent) || str(input.name)
+    const note = str(input.agent) || str(input.subagent) || str(input.subagent_type) || str(input.name)
     return { station: 'agents', label: str(input.description) || t.subagent, ...(note !== '' ? { note } : {}) }
   }
   if (tool === 'execute' || tool === 'codemode') {

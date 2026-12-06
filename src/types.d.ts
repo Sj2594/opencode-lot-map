@@ -8,6 +8,8 @@ export type Status = 'run' | 'ok' | 'err' | 'block'
 export type BoardNote = {
   station: StationId
   text: string
+  /** Several running calls on one station: the note takes turns showing them. */
+  cycle?: readonly string[]
   /** The MCP server the call belongs to, when it is known: the note is drawn in the MCP colour. */
   server?: string
 }

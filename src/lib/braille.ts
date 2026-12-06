@@ -447,6 +447,8 @@ export function paintBraille(board: Board, now: number, setup: Setup, columns: n
   })
   for (const label of labels) {
     const note = notes.find(n => n.station === label.p.id)
+    // Several running calls take turns, one a second, so the line never has to list them all.
+    const wanted = note?.cycle !== undefined && note.cycle.length > 1 ? note.cycle[Math.floor(now / 1000) % note.cycle.length]! : (note?.text ?? '')
     // The note takes the side with room, outward first, and stops before the next name or node on its row.
     let left = label.column
     let right = columns - (label.column + label.base)
@@ -461,8 +463,8 @@ export function paintBraille(board: Board, now: number, setup: Setup, columns: n
     const outRoom = outward === -1 ? left : right
     const side = outRoom >= 10 ? outward : (right >= left ? 1 : -1)
     const room = (side === 1 ? right : left) - 1
-    const most = note === undefined ? 0 : room - 3
-    const text = note === undefined || most < 1 ? '' : note.text.length > most ? `${note.text.slice(0, Math.max(0, most - 1))}…` : note.text
+    const most = wanted === '' ? 0 : room - 3
+    const text = most < 1 ? '' : wanted.length > most ? `${wanted.slice(0, Math.max(0, most - 1))}…` : wanted
     const colour = note?.server === undefined ? (label.tint ?? ink.accent) : ink.mcp
     write(c, label.column, label.row, label.name, label.st.isAlarm ? ink.red : (label.tint ?? (label.st.isLit ? ink.text : label.st.count > 0 ? ink.label : ink.faint)))
     write(c, label.column + label.name.length, label.row, label.many, ink.hot)

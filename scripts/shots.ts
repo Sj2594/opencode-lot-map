@@ -63,7 +63,8 @@ function shoot(page: string, out: string, width: number, height: number): void {
   }
 }
 
-const now = Date.now()
+// A fixed second keeps the pictures the same each time; the Agents note takes turns by the second.
+const now = 1_700_000_000_000
 const tokens = { input: 4200, output: 900, reasoning: 0, cache: { read: 31000, write: 2600 } }
 const messages: Message[] = [
   { id: 'u1', type: 'user', time: { created: now - 9000 }, text: 'read the config' },
