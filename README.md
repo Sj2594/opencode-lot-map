@@ -8,6 +8,12 @@ Tool calls, model steps, subagents, skills and shell commands light up their sta
 happen. Everything runs on your machine; the map is derived from the session's own messages.
 The map opens by itself when a session starts; `/lot-map`, or `alt+m` in the terminal, toggles it.
 
+## Screenshots
+
+![The desktop map: stations light up as calls run, with the line of now, the counts and the feed beneath](docs/lot-map.png)
+
+![The terminal panel: the same board in braille, with the same lines beneath](docs/terminal.png)
+
 ## Install
 
 Clone the repo, then add it to your CLI-only plugins in `~/.config/opencode/cli.json`:
@@ -130,9 +136,11 @@ src/
 vite.config.ts   builds ./gui-experimental with @opencode/plugin/gui/vite
 scripts/
   smoke.ts       offline render of a made-up session
+  shots.ts       renders the README pictures into docs/
   live.ts        the same board over a real session in OpenCode's store
   preview.ts     a browser preview server
   render-test.tsx checks the terminal surface the panel draws on
+docs/            the README pictures
 upstream/        the original lot-map clone, for reference (not committed)
 ```
 
@@ -143,6 +151,7 @@ npm install
 npx tsc --noEmit
 npm run build                     # ./gui-experimental for the desktop app
 npx tsx scripts/smoke.ts          # offline render
+npx tsx scripts/shots.ts          # rewrite docs/*.png (needs Chrome)
 npx tsx scripts/live.ts <session> # same board over a real session
 npx tsx scripts/preview.ts        # browser preview on :4317
 ```
