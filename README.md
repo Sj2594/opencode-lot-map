@@ -136,10 +136,12 @@ src/
 vite.config.ts   builds ./gui-experimental with @opencode/plugin/gui/vite
 scripts/
   smoke.ts       offline render of a made-up session
+  memory-test.ts checks the memory path routing without the plugin config
   shots.ts       renders the README pictures into docs/
   live.ts        the same board over a real session in OpenCode's store
   preview.ts     a browser preview server
   render-test.tsx checks the terminal surface the panel draws on
+memory/          the test memory: files here count as Memory (memoryPaths)
 docs/            the README pictures
 upstream/        the original lot-map clone, for reference (not committed)
 ```
@@ -152,6 +154,7 @@ npx tsc --noEmit
 npm run build                     # ./gui-experimental for the desktop app
 npm run watch                     # rebuild ./gui-experimental whenever src changes
 npx tsx scripts/smoke.ts          # offline render
+npx tsx scripts/memory-test.ts    # check memory path routing
 npx tsx scripts/shots.ts          # rewrite docs/*.png (needs Chrome)
 npx tsx scripts/live.ts <session> # same board over a real session
 npx tsx scripts/preview.ts        # browser preview on :4317
