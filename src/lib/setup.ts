@@ -19,7 +19,6 @@ export const STATIONS: { id: StationId; icon: string }[] = [
   { id: 'browser', icon: 'M-8.5 -6.5h17v13h-17zM-8.5 -2.8h17M-6.3 -4.7h.1M-3.8 -4.7h.1' },
   { id: 'agents', icon: `M0 -4v3.5M0 -.5L-6 4M0 -.5L6 4${ring(0, -6, 2.1)}${ring(-6.5, 5.5, 2.1)}${ring(6.5, 5.5, 2.1)}` },
   { id: 'skills', icon: 'M1.5 -8.5L-5.5 1h4.5l-1.5 7.5l7.5 -9.8h-4.5z' },
-  { id: 'hooks', icon: `M2.5 -5.5v8a4.2 4.2 0 1 1 -8.4 0v-1.5${ring(2.5, -7.3, 1.8)}` },
 ]
 
 function ring(x: number, y: number, r: number): string {
@@ -42,11 +41,6 @@ export type Setup = {
   serverStations: ReadonlyMap<string, StationId>
   /** Shell commands the person put on a station of their own choosing, by the command's name. Memory keeps `memoryCommands`. */
   commandStations: ReadonlyMap<string, StationId>
-  hookRecords: boolean
-  /** Whether the first line of a hook's refusal is shown. Off, the row names only the tool. */
-  hookReasons: boolean
-  /** Whether the mod listens to the five events an organisation's guard keeps a mod away from. Off, it adds no hook on them. */
-  guardedHooks: boolean
   /** Whether the pane opens by itself when a session starts and when a surface joins. Off, it opens on `/lot-map` alone; the board is kept all the same. */
   openAtStart: boolean
   /** Whether a pane the person closes by hand stays closed for that session, and `/lot-map` toggles. Off, as before. */
@@ -86,7 +80,7 @@ function cellShapeFrom(value: unknown): number {
   return Number.isFinite(n) && n >= 1.2 && n <= 4 ? n : CELL_SHAPE
 }
 
-/** The stations an MCP server may be put on. Memory has `memoryServers`; the model and the hooks are not where a tool runs. */
+/** The stations an MCP server may be put on. Memory has `memoryServers`; the model is not where a tool runs. */
 const SERVER_STATIONS: readonly StationId[] = ['files', 'shell', 'web', 'browser', 'agents', 'skills', 'you']
 
 /** An on-off option: `true` or `false`, or either word as a string, as a settings file written by hand may hold it. Anything else keeps the default. */
@@ -125,9 +119,6 @@ export function setupFrom(options: Readonly<Record<string, unknown>> = {}): Setu
     memoryLabels,
     serverStations,
     commandStations,
-    hookRecords: flag(options.hookRecords, false),
-    hookReasons: flag(options.hookReasons, false),
-    guardedHooks: flag(options.guardedHooks, true),
     openAtStart: flag(options.openAtStart, true),
     keepClosed: flag(options.keepClosed, false),
     subagentNames: flag(options.subagentNames, false),

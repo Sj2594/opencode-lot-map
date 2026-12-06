@@ -1,6 +1,6 @@
 export type StationId =
   | 'you' | 'model' | 'memory' | 'files' | 'shell'
-  | 'web' | 'browser' | 'agents' | 'skills' | 'hooks'
+  | 'web' | 'browser' | 'agents' | 'skills'
 
 export type Status = 'run' | 'ok' | 'err' | 'block'
 
