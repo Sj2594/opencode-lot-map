@@ -5,7 +5,7 @@
 // Nothing here touches the engine.
 import type { Board, BoardNote, Entry, StationId } from '../types'
 import { formatTokens, shortModel } from './classify'
-import { ALARM_MS, DONE_MS, GLOW_MS, PULSE_MS, SWITCH_MS, shownOf } from './draw'
+import { ALARM_MS, COMPACT_MS, DONE_MS, GLOW_MS, PULSE_MS, SWITCH_MS, shownOf } from './draw'
 import { DARK, LIGHT } from './palette'
 import type { Palette } from './palette'
 import { STATIONS } from './setup'
@@ -322,10 +322,18 @@ export function paintBraille(board: Board, now: number, setup: Setup, columns: n
   const { cx, cy, mid, places } = ringOf(setup, columns, rows)
   const placeOf = (id: StationId): Place | undefined => places.find(p => p.id === id)
 
+  // A compaction empties the context ring; a brief outer ring says a drop was a reset, not a fault.
+  const compactAge = board.compactedAt === undefined ? Infinity : now - board.compactedAt
+  if (!isStill && compactAge >= 0 && compactAge < COMPACT_MS) {
+    const t = (compactAge % 2000) / 2000
+    oval(c, cx, cy, CORE_RX + 5 + t * 12, CORE_RY + 5 + t * 7, () => mix(ink.label, ink.line, t), 2)
+  }
+
   // The answer leaves the core as one widening ring.
   const done = recent.filter(e => e.mark === 'done').pop()
-  if (!isStill && done !== undefined && now - done.startedAt < DONE_MS) {
-    const t = (now - done.startedAt) / DONE_MS
+  const doneAt = done === undefined ? undefined : done.endedAt ?? done.startedAt
+  if (!isStill && doneAt !== undefined && now - doneAt < DONE_MS) {
+    const t = (now - doneAt) / DONE_MS
     oval(c, cx, cy, CORE_RX + 3 + t * 16, CORE_RY + 3 + t * 9, () => mix(ink.label, ink.line, t), 2)
   }
 

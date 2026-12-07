@@ -3,18 +3,16 @@ import { Command, MenuItem, Panel, Plugin } from '@opencode/plugin/gui'
 import type { MountedSession, PanelTab, SessionPanelMenuItem } from '@opencode/plugin/gui'
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
 
-import { boardOf, contextOf, notesOf } from './board'
+import { boardOf, compactionAtOf, contextOf, notesOf } from './board'
 import type { Message } from './board'
-import type { AgentRun } from './types'
+import type { AgentRun, StationId } from './types'
 import { drawMap } from './lib/draw'
-import { setupFrom } from './lib/setup'
+import { STATIONS, setupFrom } from './lib/setup'
 import type { Setup } from './lib/setup'
 import { feedLines, nowLine, tallyLine, tintOf } from './rows'
 
 /** The panel's tab id; the host keys it as `${plugin}:map`. */
 const TAB = 'map'
-/** Rows under the map: the line of now, the counts, and the feed, as the original lot-map keeps them. */
-const FEED_ROWS = 8
 /** The sessions the map was turned off in, so `keepClosed` keeps it shut when the session is entered again. */
 const CLOSED = 'opencode-lot-map:closed'
 /** How many of the newest turned-off sessions are kept. */
@@ -41,14 +39,33 @@ function rememberShut(sessionID: string, shut: boolean): void {
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
 
-const CSS = `
-.lot-map { display: flex; flex-direction: column; gap: 6px; height: 100%; overflow: auto; padding: 8px 10px; font: 12px/1.45 ${MONO}; }
+const cssOf = (setup: Setup): string => {
+  const size = setup.textSize === 'caption' ? '10px' : setup.textSize === 'body' ? '14px' : '12px'
+  const ground = setup.paneBackground === 'theme' || setup.paneBackground === 'transparent' ? '' : `background: ${setup.paneBackground};`
+  return `
+.lot-map { display: flex; flex-direction: column; gap: 6px; height: 100%; overflow: auto; padding: 8px 10px; font: ${size}/1.45 ${MONO}; ${ground} }
 .lot-map .map svg { display: block; width: 100%; height: auto; max-width: 460px; margin: 0 auto; }
 .lot-map .row { display: flex; gap: 8px; align-items: baseline; }
 .lot-map .row .words { flex: 1 1 auto; min-width: 0; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .lot-map .row .time { flex: 0 0 auto; white-space: pre; opacity: .6; }
 .lot-map .muted { opacity: .6; }
+.lot-map .row.clickable { cursor: pointer; }
+.lot-map .detail { white-space: pre-wrap; overflow-wrap: anywhere; opacity: .75; }
+.lot-map .map [data-station] { cursor: pointer; }
+.lot-map .clickable:focus-visible, .lot-map [data-station]:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
 `
+}
+
+/** `fill` asks for as many rows as the panel can scroll through; the map itself keeps its own size. */
+const feedRowsOf = (setup: Setup): number => (setup.logRows === 'fill' ? 24 : setup.logRows)
+
+/** Enter and Space do what a click does, so the panel's clickable parts work from the keyboard. */
+function activate(event: KeyboardEvent, run: () => void): void {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    run()
+  }
+}
 
 /**
  * Starts the drawing's animations at zero. An inline SVG shares the page's timeline, so the `begin` offsets the drawing
@@ -69,6 +86,15 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
   const data = () => props.session.server.data
   const root = () => props.session.id
   const [revision, setRevision] = createSignal(0)
+  const [openRow, setOpenRow] = createSignal<string | undefined>()
+  const [focus, setFocus] = createSignal<StationId | undefined>()
+
+  const toggleStation = (target: EventTarget | null): void => {
+    if (!(target instanceof Element)) return
+    const id = target.closest('[data-station]')?.getAttribute('data-station')
+    const station = STATIONS.find(s => s.id === id)?.id
+    if (station !== undefined) setFocus(value => (value === station ? undefined : station))
+  }
 
   const stop = data().listen(() => setRevision(value => value + 1))
   onCleanup(stop)
@@ -123,15 +149,26 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
   const board = createMemo(() => {
     const drawn = boardOf(messages(), props.setup)
     const percent = contextOf(messages(), window())
-    return percent === undefined ? drawn : { ...drawn, context: percent }
+    const compacted = compactionAtOf(messages(), window())
+    return {
+      ...drawn,
+      ...(percent === undefined ? {} : { context: percent }),
+      ...(compacted === undefined ? {} : { compactedAt: compacted }),
+    }
   })
   const notes = createMemo(() => notesOf(board(), agents()))
   const nowRow = createMemo(() => nowLine(board(), props.setup))
   const tally = createMemo(() => tallyLine(board(), props.setup))
-  const feed = createMemo(() => feedLines(board(), props.setup, FEED_ROWS))
+  // Clicking a station filters the feed to it; the map and the lines above still show the whole session.
+  const feed = createMemo(() => {
+    const station = focus()
+    const boardNow = board()
+    const rows = feedLines(station === undefined ? boardNow : { ...boardNow, entries: boardNow.entries.filter(e => e.station === station) }, props.setup, feedRowsOf(props.setup))
+    return rows
+  })
 
   // The drawing, remade when the board changes; the browser plays its animations from there.
-  const svg = createMemo(() => drawMap(board(), Date.now(), props.setup, notes()))
+  const svg = createMemo(() => drawMap(board(), Date.now(), props.setup, notes(), focus()))
 
   let host: HTMLDivElement | undefined
   createEffect(() => {
@@ -144,8 +181,25 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
 
   return (
     <div class="lot-map" aria-label={props.setup.t.title}>
-      <style>{CSS}</style>
-      <div class="map" ref={el => { host = el }} />
+      <style>{cssOf(props.setup)}</style>
+      <div
+        class="map"
+        ref={el => { host = el }}
+        onClick={event => toggleStation(event.target)}
+        onKeyDown={event => activate(event, () => toggleStation(event.target))}
+      />
+      <Show when={focus() !== undefined}>
+        <div
+          class="row clickable muted"
+          role="button"
+          tabindex="0"
+          onClick={() => setFocus(undefined)}
+          onKeyDown={event => activate(event, () => setFocus(undefined))}
+        >
+          <span class="words">{props.setup.t.stations[focus()!]}</span>
+          <span class="time">✕</span>
+        </div>
+      </Show>
       <div class="row">
         <span class="words">{nowRow().what}</span>
         <span class="time">{nowRow().meter}</span>
@@ -154,10 +208,22 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
       <Show when={feed().length > 0} fallback={<div class="muted">{props.setup.t.nothingYet}</div>}>
         <For each={feed()}>
           {row => (
-            <div class="row" style={{ opacity: row.status === 'ok' ? 0.6 : 1 }}>
-              <span class="words" style={{ color: tintOf(row.id, props.setup) }}>{`${row.mark} ${row.station} ${row.text}`}</span>
-              <span class="time">{row.took}</span>
-            </div>
+            <>
+              <div
+                class="row clickable"
+                role="button"
+                tabindex="0"
+                style={{ opacity: row.status === 'ok' ? 0.6 : 1 }}
+                onClick={() => setOpenRow(id => (id === row.entryId ? undefined : row.entryId))}
+                onKeyDown={event => activate(event, () => setOpenRow(id => (id === row.entryId ? undefined : row.entryId)))}
+              >
+                <span class="words" style={{ color: tintOf(row.id, props.setup) }}>{`${openRow() === row.entryId ? '▾' : '▸'} ${row.mark} ${row.station} ${row.text}`}</span>
+                <span class="time">{row.took}</span>
+              </div>
+              <Show when={openRow() === row.entryId}>
+                <div class="detail">{row.text}</div>
+              </Show>
+            </>
           )}
         </For>
       </Show>
@@ -168,8 +234,11 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
 export default Plugin.define({
   setup(ctx) {
     const options = (ctx.options ?? {}) as Record<string, unknown>
+    // An explicit motion choice wins; otherwise the OS setting decides how much the map moves.
+    const osReduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
     const setup = setupFrom({
       ...options,
+      ...(osReduced && options.motion === undefined ? { motion: 'reduced' } : {}),
       coreName: typeof options.coreName === 'string' && options.coreName !== '' ? options.coreName : 'OPENCODE',
       terminalView: 'braille',
     })

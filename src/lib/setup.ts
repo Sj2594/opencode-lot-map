@@ -111,7 +111,7 @@ export function setupFrom(options: Readonly<Record<string, unknown>> = {}): Setu
   const core = typeof options.coreName === 'string' ? [...clean(options.coreName)].slice(0, 10).join('').trim() : ''
   return {
     t: stringsFor(options.language),
-    core: core === '' ? 'CLAUDE' : core,
+    core: core === '' ? 'OPENCODE' : core,
     memoryServers: new Set(list(options.memoryServers)),
     memoryCommands: list(options.memoryCommands),
     memorySubcommands: new Set(list(options.memorySubcommands)),

@@ -37,10 +37,12 @@ export type Entry = {
   task?: string
   /** The MCP server the call belongs to, when it is known. */
   server?: string
+  /** A shell call whose write is unmistakable, so the feed can mark it. */
+  write?: boolean
   /** A call that is queued but not started yet: listed, but not lit, on the map. */
   waiting?: boolean
-  /** A moment the map marks: the model changed, or the answer is ready. */
-  mark?: 'switch' | 'done'
+  /** A moment the map marks: the model changed, the answer is ready, or the turn was interrupted. */
+  mark?: 'switch' | 'done' | 'abort'
   /** With `contextCost`: about how many tokens the context grew by with this call's answer. A number, never content. */
   tokens?: number
   /** The growth was one step's, shared evenly with the other calls of that step: shown with `~`. */
@@ -64,6 +66,8 @@ export type Board = {
   spent?: Partial<Record<StationId, number>>
   /** When the model last changed. */
   switchedAt?: number
+  /** When the context last shrank sharply, the sign of a compaction. */
+  compactedAt?: number
   /** The row of the feed the person opened to read whole: its entry's id. */
   open?: string
   /** The editor's pane folded to its line of now; kept between sessions as well. */

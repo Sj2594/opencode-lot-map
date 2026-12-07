@@ -4,7 +4,7 @@ import { Plugin, usePlugin } from '@opencode/plugin/tui'
 import type { Context, PanelInput } from '@opencode/plugin/tui/context'
 import { ErrorBoundary, For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
 
-import { boardOf, contextOf, notesOf } from './board'
+import { boardOf, compactionAtOf, contextOf, notesOf } from './board'
 import type { Message } from './board'
 import type { AgentRun } from './types'
 import { brailleSize, paintBraille, runsOf } from './lib/braille'
@@ -95,7 +95,12 @@ function MapPanel(props: { panel: PanelInput; setup: Setup }) {
   const board = createMemo(() => {
     const drawn = boardOf(messages(), props.setup)
     const percent = contextOf(messages(), window())
-    return percent === undefined ? drawn : { ...drawn, context: percent }
+    const compacted = compactionAtOf(messages(), window())
+    return {
+      ...drawn,
+      ...(percent === undefined ? {} : { context: percent }),
+      ...(compacted === undefined ? {} : { compactedAt: compacted }),
+    }
   })
   const notes = createMemo(() => notesOf(board(), agents()))
   const size = createMemo(() => brailleSize(Math.max(20, (props.panel.width || 0) - 2), PANEL_ROWS))

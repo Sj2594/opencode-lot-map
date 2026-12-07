@@ -46,6 +46,7 @@ export function boardOf(messages: readonly Message[], setup: Setup): Board {
   const faults: Partial<Record<StationId, number>> = {}
   const agents = new Set<string>()
   let model: string | undefined
+  let switchedAt: number | undefined
   let step = 0
 
   const add = (entry: Entry): void => {
@@ -65,18 +66,24 @@ export function boardOf(messages: readonly Message[], setup: Setup): Board {
     }
     if (message.type !== 'assistant') continue
 
-    const name = shortModel(message.model?.id ?? 'model')
-    if (agentId === undefined) model = message.model?.id
+    const id = message.model?.id
+    const name = shortModel(id ?? 'model')
+    const isSwitch = agentId === undefined && model !== undefined && id !== model
+    if (isSwitch) switchedAt = createdAt
+    if (agentId === undefined) model = id
     const index = agentId === undefined ? ++step : undefined
+    const finish = message.finish
+    const mark: Entry['mark'] = isSwitch ? 'switch' : finish === 'abort' || finish === 'cancel' ? 'abort' : finish === 'stop' ? 'done' : undefined
     add({
       id: `model:${message.id}`,
       station: 'model',
       label: `${name} · ${setup.t.step(index ?? 1)}${agentId === undefined ? '' : ` · ${setup.t.subagent}`}`,
       from: agentId === undefined ? 'core' : 'agents',
       startedAt: createdAt,
-      endedAt: message.finish === undefined ? undefined : createdAt,
-      status: message.finish === 'error' ? 'err' : message.finish === undefined ? 'run' : 'ok',
+      endedAt: finish === undefined ? undefined : createdAt,
+      status: finish === 'error' ? 'err' : finish === undefined ? 'run' : 'ok',
       ...(agentId !== undefined ? { agentId } : {}),
+      ...(mark === undefined ? {} : { mark }),
     })
 
     let partIndex = 0
@@ -99,6 +106,7 @@ export function boardOf(messages: readonly Message[], setup: Setup): Board {
         status,
         ...(agentId !== undefined ? { agentId } : {}),
         ...(seen.server !== undefined ? { server: seen.server } : {}),
+        ...(seen.write === true ? { write: true } : {}),
         ...(waiting ? { waiting: true } : {}),
       })
     }
@@ -111,6 +119,7 @@ export function boardOf(messages: readonly Message[], setup: Setup): Board {
     faults,
     agents: [...agents],
     ...(model !== undefined ? { model } : {}),
+    ...(switchedAt === undefined ? {} : { switchedAt }),
     ...(step > 0 ? { step } : {}),
   }
 }
@@ -129,6 +138,27 @@ export function contextOf(messages: readonly Message[], window: number | undefin
     return used > 0 ? Math.min(100, Math.round((used / window) * 100)) : undefined
   }
   return undefined
+}
+
+/**
+ * When the main loop's context last shrank sharply, which is what a compaction looks like in its token figures.
+ * Only a drop on the same model counts: a change of model can carry a different window and a smaller number.
+ */
+export function compactionAtOf(messages: readonly Message[], window: number | undefined): number | undefined {
+  if (window === undefined || window <= 0) return undefined
+  let previous: { model: string | undefined; used: number } | undefined
+  let found: number | undefined
+  for (const message of messages) {
+    if (message.type !== 'assistant' || message.agentId !== undefined || message.tokens === undefined) continue
+    const { input, output, cache } = message.tokens
+    const used = (input ?? 0) + (output ?? 0) + (cache?.read ?? 0) + (cache?.write ?? 0)
+    const model = message.model?.id
+    if (previous !== undefined && used > 0 && model === previous.model && previous.used >= window * 0.25 && used * 100 < previous.used * 60) {
+      found = when(message.time?.created, 0)
+    }
+    if (used > 0) previous = { model, used }
+  }
+  return found
 }
 
 /** Which MCP server is being used: the one running, else the servers seen so far, newest count first. */

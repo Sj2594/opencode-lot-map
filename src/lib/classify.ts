@@ -8,7 +8,7 @@ import { classifyShell } from './shell'
 // Handed on under their old address, for what read them from here.
 export { clean, cut, firstLine, formatMs, formatTokens, memoryIds, shortModel } from './label'
 
-export type Classified = { station: StationId; label: string }
+export type Classified = { station: StationId; label: string; /** Only for shell lines whose write is unmistakable; anything else stays neutral. */ write?: boolean }
 
 export function classify(tool: string, input: Record<string, unknown>, setup: Setup): Classified {
   const { t } = setup

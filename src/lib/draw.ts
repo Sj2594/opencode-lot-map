@@ -29,6 +29,7 @@ const RIPPLE_MS = 450
 export const GLOW_MS = 3200
 export const ALARM_MS = 6000
 export const SWITCH_MS = 8000
+export const COMPACT_MS = 8000
 export const DONE_MS = 1100
 const TRAIL_STOPS = 7
 /** A leg of the route stays for a while after it was drawn, then fades: the route shows where the work is going, and the spokes keep where it went. */
@@ -177,7 +178,7 @@ type Scene = {
   notes: readonly BoardNote[]
 }
 
-function station(s: (typeof STATIONS)[number], i: number, { entries, board, now, c, names, isStill, shift, spent, notes }: Scene): { under: string; over: string } {
+function station(s: (typeof STATIONS)[number], i: number, { entries, board, now, c, names, isStill, shift, spent, notes }: Scene): { under: string; over: string; tip: string } {
   const p = place(i, shift)
   const x = n1(p.x)
   const y = n1(p.y)
@@ -344,12 +345,13 @@ function station(s: (typeof STATIONS)[number], i: number, { entries, board, now,
       `<circle cx="${n1(p.x - corner)}" cy="${n1(p.y - corner)}" r="7.5" fill="${c.red}"/>` +
       `<text x="${n1(p.x - corner)}" y="${n1(p.y - corner + 3.1)}" text-anchor="middle" ${FONT} font-size="9" font-weight="700" fill="${c.ground}">${faults > 99 ? '99+' : faults}</text>`
   }
-  return { under, over }
+  const tipNote = notes.find(n => n.station === s.id)
+  return { under, over, tip: `${names[s.id]}${count > 0 ? ` ${count}` : ''}${tipNote === undefined ? '' : ` · ${tipNote.text}`}` }
 }
 
 
 /** The board as one SVG. With `contextCost` on, each station's count line also says how much of the context its calls added. */
-export function drawMap(board: Board, now: number, setup: Setup, notes: readonly BoardNote[] = []): string {
+export function drawMap(board: Board, now: number, setup: Setup, notes: readonly BoardNote[] = [], focus?: StationId): string {
   const c: Palette = { ...(setup.theme === 'light' ? LIGHT : DARK), ...setup.colors }
   // How many places the ring is turned. The stations keep their order, so the far side of the person is always the network.
   const shift = setup.layout === 'you-bottom' ? STATIONS.length / 2 : 0
@@ -423,7 +425,12 @@ export function drawMap(board: Board, now: number, setup: Setup, notes: readonly
     body += pulse(b, a, e.status === 'ok' ? c.ash : c.red, now - (e.endedAt as number), 2.6)
   }
 
-  body += drawn.map(d => d.over).join('')
+  body += drawn
+    .map((d, i) => {
+      const id = STATIONS[i]!.id
+      return `<g data-station="${id}" role="button" tabindex="0"${id === focus ? ' class="selected"' : ''}><title>${escapeXml(d.tip)}</title>${d.over}</g>`
+    })
+    .join('')
 
   // Each subagent still at work circles the agents station.
   const crew = (board.agents ?? []).slice(0, 6)
@@ -440,23 +447,36 @@ export function drawMap(board: Board, now: number, setup: Setup, notes: readonly
       `<circle cx="${n1(agentsAt.x)}" cy="${n1(agentsAt.y - NODE - 6)}" r="3" fill="${c.hot}"/></g>`
   })
 
+  // A station the person clicked wears a dashed ring, so the filtered feed reads as belonging to it.
+  if (focus !== undefined) {
+    const i = STATIONS.findIndex(s => s.id === focus)
+    if (i >= 0) {
+      const p = place(i, shift)
+      body += `<circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="${NODE + 13}" fill="none" stroke="${c.hot}" stroke-width="1.6" stroke-dasharray="3 3"/>`
+    }
+  }
+
   // A name longer than three letters shrinks to stay inside the circle.
   const coreSize = Math.min(17, 62 / (0.75 * setup.core.length))
 
   // The core breathes at rest and quickens while something runs.
   const period = anyRunning ? 1600 : 4800
   const breath = `begin="${clock(-(now % period))}" dur="${clock(period)}" repeatCount="indefinite"`
+  const full = board.context === undefined ? undefined : Math.max(0, Math.min(100, Math.round(board.context)))
+  const coreTip = [setup.core, board.model === undefined ? undefined : shortModel(board.model), full === undefined ? undefined : `${full}% ${setup.t.context}`]
+    .filter(part => part !== undefined)
+    .join(' · ')
   body +=
+    `<g><title>${escapeXml(coreTip)}</title>` +
     (isStill
       ? `<circle cx="${CX}" cy="${CY}" r="${CORE + 8}" fill="${c.accent}" opacity="${anyRunning ? '.16' : '.08'}"/>`
       : `<circle cx="${CX}" cy="${CY}" r="${CORE + 6}" fill="${c.accent}" opacity=".08">` +
         `<animate attributeName="r" values="${CORE + 3};${CORE + 13};${CORE + 3}" ${breath}/>` +
         `<animate attributeName="opacity" values=".05;${anyRunning ? '.24' : '.12'};.05" ${breath}/></circle>`) +
-    `<circle cx="${CX}" cy="${CY}" r="${CORE}" fill="${c.raised}" stroke="${anyRunning ? c.accent : c.line}" stroke-width="1.3"/>`
+    `<circle cx="${CX}" cy="${CY}" r="${CORE}" fill="${c.raised}" stroke="${anyRunning ? c.accent : c.line}" stroke-width="1.3"/></g>`
 
   // The context window as a ring around the core: it fills as the session goes and empties at a compaction.
-  if (board.context !== undefined) {
-    const full = Math.max(0, Math.min(100, Math.round(board.context)))
+  if (full !== undefined) {
     const ring = `cx="${CX}" cy="${CY}" r="${CORE + 5}" fill="none" stroke-width="2.2"`
     body +=
       `<circle ${ring} stroke="${c.line}" opacity=".7"/>` +
@@ -484,10 +504,25 @@ export function drawMap(board: Board, now: number, setup: Setup, notes: readonly
     }
   }
 
+  // A compaction empties the ring; name it for a few seconds so a sudden drop reads as a reset, not a bug.
+  const compactAge = board.compactedAt === undefined ? Infinity : now - board.compactedAt
+  const isCompacting = compactAge >= 0 && compactAge < COMPACT_MS
+  if (isCompacting) {
+    if (!isStill) {
+      const ringing = `begin="${clock(-(compactAge % 2000))}" dur="2s" repeatCount="${Math.ceil((COMPACT_MS - compactAge) / 2000)}" fill="freeze"`
+      body +=
+        `<circle cx="${CX}" cy="${CY}" r="${CORE + 5}" fill="none" stroke="${c.bone}" stroke-width="1.4" opacity="0">` +
+        `<animate attributeName="r" values="${CORE + 5};${CORE + 22}" ${ringing}/>` +
+        `<animate attributeName="opacity" values=".6;0" ${ringing}/></circle>`
+    }
+    body += `<text x="${CX}" y="${CY + 29}" text-anchor="middle" ${FONT} font-size="8.5" fill="${c.dim}">${escapeXml(setup.t.compacting)}</text>`
+  }
+
   // The answer leaves the core as one wide ring.
   const done = recent.filter(e => e.mark === 'done').pop()
-  if (done !== undefined && now - done.startedAt < DONE_MS && !isStill) {
-    const leaving = `begin="${clock(done.startedAt - now)}" dur="${clock(DONE_MS)}" fill="freeze"`
+  const doneAt = done === undefined ? undefined : done.endedAt ?? done.startedAt
+  if (doneAt !== undefined && now - doneAt < DONE_MS && !isStill) {
+    const leaving = `begin="${clock(doneAt - now)}" dur="${clock(DONE_MS)}" fill="freeze"`
     body +=
       `<circle cx="${CX}" cy="${CY}" r="${CORE}" fill="none" stroke="${c.bone}" stroke-width="1.6" opacity="0">` +
       `<animate attributeName="r" values="${CORE};${CORE + 38}" ${leaving}/>` +
@@ -495,7 +530,7 @@ export function drawMap(board: Board, now: number, setup: Setup, notes: readonly
   }
 
   // Twice the viewBox, so the picture fills whatever room the pane gives it.
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}">${setup.theme === 'auto' ? lightRules(setup.colors) : ''}${body}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}"><title>${escapeXml(setup.t.title)}</title><desc>${escapeXml(coreTip)}</desc>${setup.theme === 'auto' ? lightRules(setup.colors) : ''}${body}</svg>`
 }
 
 function escapeXml(text: string): string {

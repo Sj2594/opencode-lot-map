@@ -10,6 +10,10 @@ import type { Setup } from './setup'
 const FILE_WORDS = new Set(['cat', 'head', 'tail', 'sed', 'grep', 'rg', 'find', 'ls', 'wc', 'cp', 'mv', 'mkdir', 'touch', 'diff', 'cmp', 'sort', 'uniq', 'cut', 'tr', 'awk', 'tee', 'stat', 'file', 'du', 'tree', 'ln', 'basename', 'dirname', 'realpath', 'jq', 'rm', 'rmdir'])
 const NEUTRAL_WORDS = new Set(['echo', 'printf', 'cd', 'export', 'true', 'false', ':', 'set', 'pwd', 'sleep', 'which', 'test', '[', '[[', 'read', 'local', 'declare', 'typeset', 'readonly', 'unset', 'shopt', 'umask', 'pushd', 'popd', 'wait'])
 const NET_WORDS = new Set(['curl', 'wget', 'gh', 'ssh', 'scp', 'sftp', 'ftp', 'rsync', 'nc', 'ncat', 'telnet', 'ping', 'dig', 'nslookup', 'nmap', 'http', 'https', 'kubectl', 'aws', 'gcloud', 'az', 'uvx'])
+/** Shell commands whose effect is unmistakably a write. Everything else stays neutral: a missed write is better than a false one. */
+const WRITE_WORDS = new Set(['rm', 'rmdir', 'mv', 'cp', 'mkdir', 'touch', 'tee', 'chmod', 'chown', 'chgrp', 'truncate', 'dd', 'install', 'ln'])
+const WRITE_SUBS = new Set(['install', 'uninstall', 'apply', 'destroy', 'commit', 'push', 'publish', 'remove', 'delete'])
+const PS_WRITE_WORDS = new Set(['set-content', 'add-content', 'out-file', 'clear-content', 'copy-item', 'cpi', 'copy', 'move-item', 'mi', 'move', 'rename-item', 'rni', 'ren', 'new-item', 'ni', 'md', 'remove-item', 'ri', 'del', 'rd', 'rmdir', 'tee-object', 'export-csv', 'compress-archive', 'expand-archive'])
 /** Commands that reach the network only with some of their subcommands. */
 // No prototype: a name looked up here comes from outside, and `toString` or `constructor` must find nothing.
 const NET_SUBCOMMANDS: Record<string, ReadonlySet<string>> = Object.assign(Object.create(null), {
@@ -918,6 +922,18 @@ export function classifyShell(command: string, description: string, setup: Setup
   const lines = segments(read, false, !powershell, powershell).map(words => own(words)).filter(words => words.length > 0)
   const label = description.trim() || (lines[0] !== undefined && texts.has(lines[0]) ? 'shell' : nameOnly(lines[0]?.[0]))
   const run = lines.flatMap(words => commands(words))
+  // Mark only a write that cannot be read as anything else: a command whose name or subcommand says so, `sed -i`,
+  // or an output redirection with a target. A command that might only read keeps no mark at all.
+  const wrote = run.some(words => {
+    const head = name(words[0])
+    const rest = words.slice(1)
+    if (WRITE_WORDS.has(head) || (powershell && PS_WRITE_WORDS.has(head))) return true
+    if (head === 'sed' && rest.some(w => /^-i/.test(w))) return true
+    if (words.some((w, i) => i > 0 && /^(?:\d+)?>>?$/.test(w) && words[i + 1] !== undefined && !/^&/.test(words[i + 1]))) return true
+    const after = head === 'git' ? pastFlags(rest, GIT_TAKES) : head === 'docker' ? pastFlags(rest, DOCKER_TAKES) : pastFlags(rest, BEFORE_SUBCOMMAND[head] ?? NO_FLAGS)
+    return after[0] !== undefined && WRITE_SUBS.has(after[0])
+  })
+  const result = (station: StationId, labelText: string): Classified => ({ station, label: labelText, ...(wrote ? { write: true } : {}) })
   // The search for the network reads the line a second time, cut at every bracket, and has its own count of what it follows.
   // It can leave some commands out of the asking.
   const reaches = (left: (words: string[]) => boolean = () => false): boolean => {
@@ -936,8 +952,8 @@ export function classifyShell(command: string, description: string, setup: Setup
     // A memory command keeps the line on Memory whatever its own name says. Another command on the line that reaches
     // the network takes the line to Network, as it does for a command of `commandStations`: `recall x; curl y` sends
     // something out, and Memory would say it did not.
-    if (run.some(words => !isMemory(words) && isNet(words)) || reaches(isMemory)) return { station: 'web', label }
-    return { station: 'memory', label: memoryLabel(remembered, setup, powershell) }
+    if (run.some(words => !isMemory(words) && isNet(words)) || reaches(isMemory)) return result('web', label)
+    return result('memory', memoryLabel(remembered, setup, powershell))
   }
   // The station the person put a command on, by the rule `memoryCommands` goes by: found wherever a command is, so
   // behind `sudo`, in a line handed to `bash -c` and in a container as well. Memory was asked first, so it wins.
@@ -955,15 +971,15 @@ export function classifyShell(command: string, description: string, setup: Setup
     // on the line that reaches the network still takes the line to Network.
     const isPlaced = (words: string[]): boolean => placed(words) !== undefined
     const elsewhere = run.some(words => !isPlaced(words) && isNet(words)) || reaches(isPlaced)
-    return { station: elsewhere ? 'web' : chosen, label }
+    return result(elsewhere ? 'web' : chosen, label)
   }
-  if (run.some(isNet) || reaches()) return { station: 'web', label }
+  if (run.some(isNet) || reaches()) return result('web', label)
   const isNeutral = (head: string): boolean => NEUTRAL_WORDS.has(head) || (powershell && PS_NEUTRAL_WORDS.has(head))
   const isFile = (head: string): boolean => FILE_WORDS.has(head) || (powershell && PS_FILE_WORDS.has(head))
   const real = run.filter(words => !isNeutral(name(words[0])))
   // A line with more behind it than was followed is not known to be about files alone.
   if (!spent && !isCutShort && real.length > 0 && real.every(words => isFile(name(words[0])))) {
-    return { station: isMemoryPath(read, setup) ? 'memory' : 'files', label }
+    return result(isMemoryPath(read, setup) ? 'memory' : 'files', label)
   }
-  return { station: 'shell', label }
+  return result('shell', label)
 }

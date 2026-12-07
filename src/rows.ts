@@ -9,6 +9,8 @@ import type { Setup } from './lib/setup'
 
 /** A row of the feed: the mark, the station's name, the words, and the time kept at the right. */
 export type FeedLine = {
+  /** The entry the row came from, for a panel that lets the person open it whole. */
+  entryId: string
   mark: string
   id: StationId
   station: string
@@ -17,6 +19,8 @@ export type FeedLine = {
   status: 'run' | 'ok' | 'err' | 'block'
   /** A row of one moment, which took no time: its time is a dash. */
   isMoment: boolean
+  /** A shell call whose write is unmistakable, marked with `✎`. */
+  write?: boolean
 }
 
 /** The colour a station's name and rows take: its own, so the map and the feed read as one. */
@@ -52,16 +56,21 @@ export function feedLines(board: Board, setup: Setup, max: number): FeedLine[] {
   return foldRows(board.entries, max).map(row => {
     const entry = row.entry
     const isSwitch = entry.mark === 'switch'
-    const mark = isSwitch ? '◆' : entry.status === 'run' ? '●' : entry.status === 'ok' ? '·' : '✕'
+    const isDone = entry.mark === 'done'
+    const isAbort = entry.mark === 'abort'
+    const mark = isSwitch ? '◆' : isAbort ? '✕' : isDone ? '✓' : entry.status === 'run' ? '●' : entry.status === 'ok' ? '·' : '✕'
+    const suffix = isDone ? ` · ${setup.t.answerReady}` : isAbort ? ` · ${setup.t.turnAborted}` : ''
     const took = entry.endedAt === undefined ? setup.t.running : row.tookMs > 0 ? formatMs(row.tookMs, setup.t) : '—'
     return {
+      entryId: entry.id,
       mark,
       id: entry.station,
       station: setup.t.stations[entry.station].padEnd(column),
-      text: `${entry.label}${row.times > 1 ? `  +${row.times - 1}` : ''}`,
+      text: `${entry.write === true ? '✎ ' : ''}${entry.label}${row.times > 1 ? `  +${row.times - 1}` : ''}${suffix}`,
       took,
       status: entry.status,
       isMoment: took === '—',
+      ...(entry.write === true ? { write: true } : {}),
     }
   })
 }
