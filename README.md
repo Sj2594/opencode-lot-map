@@ -98,6 +98,13 @@ Options can be passed in the object form:
 | Skills | `skill` and tool search |
 | Memory | the server and command names you list in the options, and reads and writes under `memoryPaths` |
 
+The desktop panel's top row carries the month's Go usage: percent used at the left, days until it
+resets in the middle and the forecast for the end of the month at the right. It reads the same Go
+allowance the app does from the local server's `/api/experimental/usage/limits`, refreshes every five
+minutes, and shows `…` when no server or no Go subscription is signed in. The forecast is the current
+pace carried to the end of the 30-day month. The five-hour window's percent is drawn inside the
+map's middle circle, below the model name and in its own colour.
+
 The rows under the map fold finished calls that follow one another on the same station.
 
 **What is at work.** Each station writes the name of its running call beside its count — `Files 2 · config.ts`,

@@ -351,7 +351,7 @@ function station(s: (typeof STATIONS)[number], i: number, { entries, board, now,
 
 
 /** The board as one SVG. With `contextCost` on, each station's count line also says how much of the context its calls added. */
-export function drawMap(board: Board, now: number, setup: Setup, notes: readonly BoardNote[] = [], focus?: StationId): string {
+export function drawMap(board: Board, now: number, setup: Setup, notes: readonly BoardNote[] = [], focus?: StationId, rolling?: number): string {
   const c: Palette = { ...(setup.theme === 'light' ? LIGHT : DARK), ...setup.colors }
   // How many places the ring is turned. The stations keep their order, so the far side of the person is always the network.
   const shift = setup.layout === 'you-bottom' ? STATIONS.length / 2 : 0
@@ -463,7 +463,8 @@ export function drawMap(board: Board, now: number, setup: Setup, notes: readonly
   const period = anyRunning ? 1600 : 4800
   const breath = `begin="${clock(-(now % period))}" dur="${clock(period)}" repeatCount="indefinite"`
   const full = board.context === undefined ? undefined : Math.max(0, Math.min(100, Math.round(board.context)))
-  const coreTip = [setup.core, board.model === undefined ? undefined : shortModel(board.model), full === undefined ? undefined : `${full}% ${setup.t.context}`]
+  const fiveHour = rolling === undefined ? undefined : Math.max(0, Math.min(100, Math.round(rolling)))
+  const coreTip = [setup.core, board.model === undefined ? undefined : shortModel(board.model), full === undefined ? undefined : `${full}% ${setup.t.context}`, fiveHour === undefined ? undefined : `${fiveHour}% 5h`]
     .filter(part => part !== undefined)
     .join(' · ')
   body +=
@@ -491,6 +492,12 @@ export function drawMap(board: Board, now: number, setup: Setup, notes: readonly
     body += `<text x="${CX}" y="${CY + 17}" text-anchor="middle" ${FONT} font-size="9" fill="${isSwitching ? c.hot : c.ash}">${escapeXml(shortModel(board.model))}</text>`
   }
 
+  // The rolling five-hour window sits below the model, as a bare percent in its own color:
+  // a cool blue, so it is never mistaken for the context percent above the core name.
+  if (fiveHour !== undefined) {
+    body += `<text x="${CX}" y="${CY + 29}" text-anchor="middle" ${FONT} font-size="8.5" fill="${c.file}">${fiveHour}%</text>`
+  }
+
   // A changed model rings at the core and at its station for a few seconds.
   if (isSwitching && !isStill) {
     const model = place(indexOf('model'), shift)
@@ -515,7 +522,7 @@ export function drawMap(board: Board, now: number, setup: Setup, notes: readonly
         `<animate attributeName="r" values="${CORE + 5};${CORE + 22}" ${ringing}/>` +
         `<animate attributeName="opacity" values=".6;0" ${ringing}/></circle>`
     }
-    body += `<text x="${CX}" y="${CY + 29}" text-anchor="middle" ${FONT} font-size="8.5" fill="${c.dim}">${escapeXml(setup.t.compacting)}</text>`
+    body += `<text x="${CX}" y="${CY + (fiveHour === undefined ? 29 : 39)}" text-anchor="middle" ${FONT} font-size="8.5" fill="${c.dim}">${escapeXml(setup.t.compacting)}</text>`
   }
 
   // The answer leaves the core as one wide ring.

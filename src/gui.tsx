@@ -10,6 +10,21 @@ import { drawMap } from './lib/draw'
 import { STATIONS, setupFrom } from './lib/setup'
 import type { Setup } from './lib/setup'
 import { feedLines, nowLine, tallyLine, tintOf } from './rows'
+import { DARK, LIGHT } from './lib/palette'
+import { goUsageOf } from './lib/usage'
+import type { GoUsage } from './lib/usage'
+
+/** How often the panel asks the local server for the month's usage. */
+const USAGE_REFRESH_MS = 5 * 60_000
+
+/** The server's client has the experimental usage endpoint, which the installed client types omit. */
+type UsageClient = {
+  experimental?: {
+    usage?: {
+      limits?: (input: { location: { directory: string } }) => Promise<{ data?: unknown }>
+    }
+  }
+}
 
 /** The panel's tab id; the host keys it as `${plugin}:map`. */
 const TAB = 'map'
@@ -42,8 +57,13 @@ const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
 const cssOf = (setup: Setup): string => {
   const size = setup.textSize === 'caption' ? '10px' : setup.textSize === 'body' ? '14px' : '12px'
   const ground = setup.paneBackground === 'theme' || setup.paneBackground === 'transparent' ? '' : `background: ${setup.paneBackground};`
+  const c = { ...(setup.theme === 'light' ? LIGHT : DARK), ...setup.colors }
   return `
 .lot-map { display: flex; flex-direction: column; gap: 6px; height: 100%; overflow: auto; padding: 8px 10px; font: ${size}/1.45 ${MONO}; ${ground} }
+.lot-map .usage { display: flex; gap: 8px; font-weight: 600; letter-spacing: .04em; }
+.lot-map .usage .used { color: ${c.accent}; flex: 1 1 0; }
+.lot-map .usage .remaining { color: ${c.dim}; flex: 0 0 auto; text-align: center; }
+.lot-map .usage .forecast { color: ${c.ash}; flex: 1 1 0; text-align: right; }
 .lot-map .map svg { display: block; width: 100%; height: auto; max-width: 460px; margin: 0 auto; }
 .lot-map .row { display: flex; gap: 8px; align-items: baseline; }
 .lot-map .row .words { flex: 1 1 auto; min-width: 0; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
@@ -88,6 +108,39 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
   const [revision, setRevision] = createSignal(0)
   const [openRow, setOpenRow] = createSignal<string | undefined>()
   const [focus, setFocus] = createSignal<StationId | undefined>()
+  const [usage, setUsage] = createSignal<GoUsage>()
+
+  // The month's allowance is the server's own Go account state, not something in the transcript.
+  createEffect(() => {
+    const location = props.session.location
+    if (location === undefined) {
+      setUsage(undefined)
+      return
+    }
+    const directory = location.directory
+    let cancelled = false
+    const load = (): void => {
+      const client = props.session.server.client as unknown as UsageClient
+      const limits = client.experimental?.usage?.limits
+      if (limits === undefined) {
+        if (!cancelled) setUsage(undefined)
+        return
+      }
+      void limits({ location: { directory } })
+        .then(response => { if (!cancelled) setUsage(goUsageOf(response?.data)) })
+        .catch(() => { if (!cancelled) setUsage(undefined) })
+    }
+    load()
+    const timer = setInterval(load, USAGE_REFRESH_MS)
+    onCleanup(() => { cancelled = true; clearInterval(timer) })
+  })
+
+  const usageText = createMemo(() => {
+    const current = usage()
+    return current === undefined
+      ? { used: '…', days: '…', forecast: '…' }
+      : { used: `${current.used}% used`, days: `${current.days}d left`, forecast: `${current.forecast}% forecast` }
+  })
 
   const toggleStation = (target: EventTarget | null): void => {
     if (!(target instanceof Element)) return
@@ -168,7 +221,7 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
   })
 
   // The drawing, remade when the board changes; the browser plays its animations from there.
-  const svg = createMemo(() => drawMap(board(), Date.now(), props.setup, notes(), focus()))
+  const svg = createMemo(() => drawMap(board(), Date.now(), props.setup, notes(), focus(), usage()?.rolling))
 
   let host: HTMLDivElement | undefined
   createEffect(() => {
@@ -182,6 +235,11 @@ function LotMap(props: { session: MountedSession; setup: Setup }) {
   return (
     <div class="lot-map" aria-label={props.setup.t.title}>
       <style>{cssOf(props.setup)}</style>
+      <div class="usage">
+        <span class="used">{usageText().used}</span>
+        <span class="remaining">{usageText().days}</span>
+        <span class="forecast">{usageText().forecast}</span>
+      </div>
       <div
         class="map"
         ref={el => { host = el }}
