@@ -4,6 +4,14 @@
   "type": "module",
   "description": "Lot Map for OpenCode: a live map of the work beside the session, in braille or the original's SVG.",
   "license": "MIT",
+  "homepage": "https://github.com/Sj2594/opencode-lot-map#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sj2594/opencode-lot-map.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Sj2594/opencode-lot-map/issues"
+  },
   "exports": {
     "./tui": "./src/tui.tsx",
     "./gui-experimental": "./dist/gui-experimental.cjs"
@@ -14,7 +22,8 @@
   ],
   "scripts": {
     "build": "vite build",
-    "watch": "vite build --watch"
+    "watch": "vite build --watch",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@opencode/plugin": "^2.4.3"
