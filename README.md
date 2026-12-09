@@ -1,7 +1,8 @@
 # Lot Map for OpenCode
 
-A live map of the session's work in a panel beside the chat: braille in the terminal, animated SVG in
-the desktop app. It is a [port of `alexeyw/lot-map`](https://github.com/alexeyw/lot-map) for
+A live map of the session's work in a panel beside the chat. It works best with the OpenCode desktop
+app, where it is drawn as the original's animated SVG; in the terminal it is the same board in braille.
+It is a [port of `alexeyw/lot-map`](https://github.com/alexeyw/lot-map) for
 [OpenCode](https://opencode.ai).
 
 **Status:** actively maintained. The desktop half uses OpenCode's
@@ -27,45 +28,33 @@ it does not do the work.
 
 ![The terminal panel: the same board in braille, with the same lines beneath](docs/terminal.png)
 
-## Install
+## Install the desktop app
 
-Requires Node `>=26.4.0` or Bun `>=1.3.14` (the current `@opentui/core` engine requirement) and
-OpenCode. Clone, install, then verify the install:
+Lot Map works best in the desktop app, where the board is the original's animated SVG beside the
+chat. Download the build for your platform from [opencode.ai/desktop](https://opencode.ai/desktop):
+
+- **macOS:** `.dmg` for Apple silicon or Intel (or `brew install --cask opencode-desktop`)
+- **Windows:** `.exe` for x64 or ARM64
+- **Linux:** `.deb`, `.rpm` or AppImage, for x64 or ARM64
+
+Open the app and start a session. No account is needed to try OpenCode itself; connect a model
+provider when you are ready, as the [OpenCode docs](https://opencode.ai/docs/) describe.
+
+## Install Lot Map
+
+Requires Node `>=26.4.0` or Bun `>=1.3.14` (the current `@opentui/core` engine requirement).
+Clone, install, build the bundle the desktop app loads, then verify the install:
 
 ```sh
 git clone https://github.com/Sj2594/opencode-lot-map.git
 cd opencode-lot-map
 npm install
+npm run build
 npx tsc --noEmit
 ```
 
-Add the clone's absolute path to your CLI-only plugins in `~/.config/opencode/cli.json`:
-
-```json
-{
-  "plugins": [
-    "file:///home/you/code/opencode-lot-map"
-  ]
-}
-```
-
-The path must be absolute: on Windows it looks like `file:///C:/code/opencode-lot-map`. The map
-opens in the session panel by itself when a session starts, so there is nothing to type. Press `f`
-for full screen, `alt+m` (or `/lot-map`) to toggle it. The braille map needs at least 50 columns;
-when the terminal is narrower, full screen is offered.
-
-Set `openAtStart` to `false` to keep it closed until you ask, and `keepClosed` to `true` to keep a
-session you closed it in shut when you come back to it.
-
-## Desktop app
-
-The desktop app loads the other half of the plugin, a prebuilt `./gui-experimental` bundle, and
-reads plugins from `opencode.json(c)` rather than `cli.json`. Build the bundle, then add the same
-package to `plugins` there (a TUI install keeps its `cli.json` entry too):
-
-```sh
-npm run build --prefix opencode-lot-map
-```
+Add the clone to the desktop app's `plugins` in `opencode.json(c)`. The path must be absolute: on
+Windows it looks like `file:///C:/code/opencode-lot-map`.
 
 ```json
 {
@@ -75,11 +64,11 @@ npm run build --prefix opencode-lot-map
 }
 ```
 
-The same `options` apply. The map opens itself in the side panel when a session starts; you can also
-open it from the **+** menu by the side panel tabs, from the command palette, or with `/lot-map`.
-It is drawn as the original's SVG, with pulses, trails and a breathing core animated by the browser,
-and the same line of now, counts and feed rows beneath it. When the OS asks for reduced motion, the
-map respects it unless you set `motion` yourself.
+Restart the desktop app. The map opens itself in the side panel when a session starts; you can also
+open it any time from the **+** menu by the side panel tabs, from the command palette, or with
+`/lot-map`. It is drawn as the original's SVG, with pulses, trails and a breathing core animated by
+the browser, and the same line of now, counts and feed rows beneath it. When the OS asks for reduced
+motion, the map respects it unless you set `motion` yourself.
 
 Options can be passed in the object form:
 
@@ -98,6 +87,25 @@ Options can be passed in the object form:
   ]
 }
 ```
+
+**In the terminal.** The same clone also works in OpenCode's TUI. Add its absolute path to your
+CLI-only plugins in `~/.config/opencode/cli.json` instead (a TUI install keeps its `cli.json` entry
+alongside the desktop one):
+
+```json
+{
+  "plugins": [
+    "file:///home/you/code/opencode-lot-map"
+  ]
+}
+```
+
+The map opens in the session panel by itself when a session starts, so there is nothing to type.
+Press `f` for full screen, `alt+m` (or `/lot-map`) to toggle it. The braille map needs at least 50
+columns; when the terminal is narrower, full screen is offered.
+
+Set `openAtStart` to `false` to keep it closed until you ask, and `keepClosed` to `true` to keep a
+session you closed it in shut when you come back to it.
 
 ## What it shows
 
