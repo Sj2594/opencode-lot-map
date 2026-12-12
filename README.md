@@ -42,26 +42,22 @@ provider when you are ready, as the [OpenCode docs](https://opencode.ai/docs/) d
 
 ## Install Lot Map
 
-Requires Node `>=26.4.0` or Bun `>=1.3.14` (the current `@opentui/core` engine requirement).
-Clone, install, build the bundle the desktop app loads, then verify the install:
-
-```sh
-git clone https://github.com/Sj2594/opencode-lot-map.git
-cd opencode-lot-map
-npm install
-npm run build
-npx tsc --noEmit
-```
-
-Add the clone to the desktop app's `plugins` in `opencode.json(c)`. The path must be absolute: on
-Windows it looks like `file:///C:/code/opencode-lot-map`.
+Lot Map is published on npm as
+[`opencode-lot-map`](https://www.npmjs.com/package/opencode-lot-map). Add it to `plugins` in your
+global `opencode.json(c)` and OpenCode installs the published package for you — nothing to clone
+or build:
 
 ```json
 {
-  "plugins": [
-    { "package": "file:///home/you/code/opencode-lot-map" }
-  ]
+  "plugins": ["opencode-lot-map"]
 }
+```
+
+Or install it as a global package plugin from the CLI:
+
+```sh
+opencode plugin add opencode-lot-map
+opencode plugin update opencode-lot-map   # later, to move to a newer release
 ```
 
 Restart the desktop app. The map opens itself in the side panel when a session starts; you can also
@@ -76,7 +72,7 @@ Options can be passed in the object form:
 {
   "plugins": [
     {
-      "package": "file:///home/you/code/opencode-lot-map",
+      "package": "opencode-lot-map",
       "options": {
         "language": "en",
         "coreName": "OPENCODE",
@@ -88,14 +84,14 @@ Options can be passed in the object form:
 }
 ```
 
-**In the terminal.** The same clone also works in OpenCode's TUI. Add its absolute path to your
+**In the terminal.** The same package also works in OpenCode's TUI. Add its name to your
 CLI-only plugins in `~/.config/opencode/cli.json` instead (a TUI install keeps its `cli.json` entry
 alongside the desktop one):
 
 ```json
 {
   "plugins": [
-    "file:///home/you/code/opencode-lot-map"
+    "opencode-lot-map"
   ]
 }
 ```
@@ -106,6 +102,31 @@ columns; when the terminal is narrower, full screen is offered.
 
 Set `openAtStart` to `false` to keep it closed until you ask, and `keepClosed` to `true` to keep a
 session you closed it in shut when you come back to it.
+
+### From source instead
+
+To hack on Lot Map, clone it instead. Building needs Node `>=26.4.0` or Bun `>=1.3.14` (the
+current `@opentui/core` engine requirement). Clone, install, build the bundle the desktop app
+loads, then verify the install:
+
+```sh
+git clone https://github.com/Sj2594/opencode-lot-map.git
+cd opencode-lot-map
+npm install
+npm run build
+npx tsc --noEmit
+```
+
+Then point `plugins` at the clone with an absolute path instead of the package name — on Windows
+it looks like `file:///C:/code/opencode-lot-map`:
+
+```json
+{
+  "plugins": [
+    { "package": "file:///home/you/code/opencode-lot-map" }
+  ]
+}
+```
 
 ## What it shows
 
@@ -118,7 +139,7 @@ session you closed it in shut when you come back to it.
 | Network | `webfetch`, `websearch`, and MCP tools (unless routed elsewhere) |
 | Browser | browser tools |
 | Agents | `task` and other subagent tools; a subagent's own calls start from here |
-| Skills | `skill` and tool search |
+| Skills | `skill` and tool search; a loaded skill stays lit for the rest of the session |
 | Memory | the server and command names you list in the options, and reads and writes under `memoryPaths` |
 
 The middle circle is the session itself: the core name, the current model, and a ring that fills as
@@ -142,7 +163,11 @@ sessions rather than that call. The list wraps up to three lines on the desktop 
 line in braille, cut with `…`. Model, Memory, Files, Agents and Skills use their own colours, and an
 MCP call is green. The feed row names the MCP tool too (`sharp-search: code`). Code Mode hides the
 call inside its `execute` tool, so the map reads the server names out of the code
-(`tools["sharp-search"]`) without keeping the code.
+(`tools["sharp-search"]`) without keeping the code. Once a skill is loaded it stays in use for the rest of the
+session, so using it again in a later turn — loaded afresh or not — still shows it: on the desktop map the Skills
+station keeps its light, and a line under the map names every skill loaded so far —
+`Skills in use: tdd, code-review`. This covers a skill the agent loads, one you name in your message, and one you
+start through the app; only the name is ever shown, never the skill's text.
 
 The rows under the map fold finished calls that follow one another on the same station. A `◆` marks
 a model switch, `✓` an answer ready, and `✕` an interrupted turn or an error. A shell call whose
@@ -187,6 +212,7 @@ vite.config.ts   builds ./gui-experimental with @opencode/plugin/gui/vite
 scripts/
   smoke.ts       offline render of a made-up session
   memory-test.ts checks the memory path routing without the plugin config
+  skill-test.ts  checks which skill is in use without the plugin config
   shots.ts       renders the README pictures into docs/
   live.ts        the same board over a real session in OpenCode's store
   preview.ts     a browser preview server
@@ -205,6 +231,7 @@ npm run build                     # ./gui-experimental for the desktop app
 npm run watch                     # rebuild ./gui-experimental whenever src changes
 npx tsx scripts/smoke.ts          # offline render
 npx tsx scripts/memory-test.ts    # check memory path routing
+npx tsx scripts/skill-test.ts     # check which skill is in use
 npx tsx scripts/shots.ts          # rewrite docs/*.png (needs Chrome)
 npx tsx scripts/live.ts <session> # same board over a real session
 npx tsx scripts/preview.ts        # browser preview on :4317
